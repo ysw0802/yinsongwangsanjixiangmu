@@ -1,14 +1,15 @@
 /* ============================================================
    职位详情页逻辑：按 id 拉取数据、收藏切换（localStorage）、
    立即沟通跳转、相似职位推荐
-   作者：24001010802 ysw
+   作者：24001010802 尹松旺
+   时间：2026-11-30
    ============================================================ */
 
 let yswJob = null; // 当前职位数据
 
 /* ---------- 1. 渲染职位详情 ---------- */
 function yswRenderJob(job, company) {
-  document.title = `${job.name} - BOSS直聘 | 24001010802 ysw`;
+  document.title = `${job.name} - 求职直聘 | 24001010802 尹松旺`;
   document.getElementById('ysw_job_title').textContent = job.name;
   document.getElementById('ysw_job_salary').textContent = job.salary;
   document.getElementById('ysw_job_addr').textContent = `${job.city}市${job.area} · ${job.address}`;
@@ -39,9 +40,9 @@ function yswRenderJob(job, company) {
     </div>`;
 }
 
-/* ---------- 2. 相似职位（同类别，最多3条） ---------- */
-function yswRenderSimilar(allJobs, curJob) {
-  const list = allJobs.filter(j => j.category === curJob.category && j.id !== curJob.id).slice(0, 3);
+/* ---------- 2. 相似职位（接口已返回，最多3条） ---------- */
+function yswRenderSimilar(list, curJob) {
+  const similar = (list || []).filter(j => j.id !== curJob.id).slice(0, 3);
   document.getElementById('ysw_similar_list').innerHTML = list.map(job => `
     <li class="ysw-job-card">
       <a href="job.html?id=${job.id}">
@@ -98,23 +99,37 @@ function yswInitChatBtn(chatId) {
   });
 }
 
-/* ---------- 5. 页面初始化 ---------- */
+/* ---------- 5. 页面初始化（URL 传参 id -> 详情接口） ---------- */
 document.addEventListener('DOMContentLoaded', async () => {
   const id = Number(yswQuery('id')) || 1;
   try {
-    const [jobs, companies, chats] = await Promise.all([
-      yswFetch('jobs'), yswFetch('companies'), yswFetch('chats')
-    ]);
-    yswJob = jobs.find(j => j.id === id);
-    if (!yswJob) throw new Error('职位不存在');
+    let job; let company; let similar; let chatId = 0;
+    try {
+      // 真实详情接口：按 id 返回职位、公司、相似职位与关联会话
+      const detail = await yswApiRequest(`/jobs/detail?id=${id}`, { redirectOn401: false });
+      job = detail.job;
+      company = detail.company;
+      similar = detail.similar || [];
+      chatId = detail.chatId || 0;
+    } catch (apiErr) {
+      // 离线兜底：从本地 JSON 中筛选
+      const [jobs, companies, chats] = await Promise.all([
+        yswFetch('jobs'), yswFetch('companies'), yswFetch('chats')
+      ]);
+      job = jobs.find(j => j.id === id);
+      if (!job) throw new Error('职位不存在');
+      company = companies.find(c => c.id === job.companyId);
+      similar = jobs.filter(j => j.category === job.category && j.id !== id).slice(0, 3);
+      const chat = chats.find(c => c.jobId === job.id);
+      chatId = chat ? chat.id : 0;
+    }
+    if (!job) throw new Error('职位不存在');
 
-    const company = companies.find(c => c.id === yswJob.companyId);
-    const chat = chats.find(c => c.jobId === yswJob.id);
-
-    yswRenderJob(yswJob, company);
-    yswRenderSimilar(jobs, yswJob);
+    yswJob = job;
+    yswRenderJob(job, company || { id: job.companyId, name: job.companyName || '', logo: `images/company${job.companyId}.jpg`, industry: '', scale: '', stage: '' });
+    yswRenderSimilar(similar, job);
     yswInitCollect();
-    yswInitChatBtn(chat ? chat.id : 1);
+    yswInitChatBtn(chatId || 1);
   } catch (err) {
     yswToast(err.message || '数据加载失败');
     setTimeout(yswGoBack, 1500);

@@ -1,35 +1,75 @@
 /* ============================================================
-   后台管理页逻辑：数据概览（指标卡/柱状图/SVG折线图）+ 
-   职位管理（增删改查，localStorage 持久化，模态框交互）
-   作者：24001010802 ysw
+   后台管理页逻辑：管理员鉴权、仪表盘（接口数据驱动）、
+   职位 / 公司 / 用户 三实体 CRUD、搜索与分页
+   项目：高级网页设计I 三级项目 · 求职直聘
+   作者：24001010802 尹松旺
+   时间：2026-11-30
    ============================================================ */
 
-let yswAdminJobs = [];     // 职位管理数据（fetch + 本地修改合并）
-let yswAdminView = 'dash'; // 当前视图
+const yswAdminState = { view: 'dash', entity: 'jobs', page: 1, size: 5, keyword: '', total: 0, list: [] };
+let yswCompaniesCache = [];
 
-/* ---------- 1. 页内导航切换（JS效果：tab切换） ---------- */
+const YSW_ENTITY_META = {
+  jobs: {
+    title: '职位数据管理', desc: '支持搜索、分页、新增、编辑与删除 · 数据写入 SQLite',
+    add: '新增职位', search: '搜索职位 / 公司 / 城市',
+    head: ['职位', '薪资', '城市', '状态', '操作']
+  },
+  companies: {
+    title: '公司数据管理', desc: '维护入驻企业信息 · 与前台公司列表联动',
+    add: '新增公司', search: '搜索公司 / 行业 / 城市',
+    head: ['公司', '行业', '城市', '操作']
+  },
+  users: {
+    title: '用户数据管理', desc: '查看注册用户 · 支持角色与资料维护',
+    add: '新增用户', search: '搜索昵称 / 手机号 / 意向',
+    head: ['用户', '手机号', '角色', '操作']
+  }
+};
+
+/* ---------- 1. 鉴权与退出 ---------- */
+function yswAdminGuard() {
+  if (!yswIsLoggedIn()) {
+    location.href = `login.html?redirect=${encodeURIComponent('admin.html')}`;
+    return false;
+  }
+  return true;
+}
+
+function yswInitAdminHeader() {
+  document.getElementById('ysw_admin_logout').addEventListener('click', async () => {
+    try { await yswApiRequest('/auth/logout', { method: 'POST', redirectOn401: false }); } catch (e) { /* 忽略 */ }
+    yswClearAuth();
+    yswToast('已退出登录');
+    setTimeout(() => { location.href = 'login.html'; }, 500);
+  });
+}
+
+/* ---------- 2. 页内导航 ---------- */
 function yswInitAdminNav() {
-  document.querySelector('.ysw-admin-nav').addEventListener('click', e => {
+  document.querySelector('.ysw-admin-nav').addEventListener('click', (e) => {
     const item = e.target.closest('.ysw-admin-nav__item');
     if (!item) return;
     document.querySelectorAll('.ysw-admin-nav__item').forEach(el => el.classList.remove('ysw-admin-nav__item--active'));
     item.classList.add('ysw-admin-nav__item--active');
-    yswAdminView = item.dataset.view;
-    document.getElementById('ysw_view_dash').style.display = yswAdminView === 'dash' ? 'block' : 'none';
-    document.getElementById('ysw_view_jobs').style.display = yswAdminView === 'jobs' ? 'block' : 'none';
+    const view = item.dataset.view;
+    yswAdminState.view = view;
+    document.getElementById('ysw_view_dash').style.display = view === 'dash' ? 'block' : 'none';
+    document.getElementById('ysw_view_entity').style.display = view === 'dash' ? 'none' : 'block';
+    if (view !== 'dash') yswSwitchEntity(view);
+    else yswLoadDashboard();
   });
 }
 
-/* ---------- 2. 指标卡片渲染（数字滚动动画） ---------- */
+/* ---------- 3. 仪表盘 ---------- */
 function yswRenderStatCards(overview) {
-  document.getElementById('ysw_stat_cards').innerHTML = overview.map((s, i) => `
+  document.getElementById('ysw_stat_cards').innerHTML = overview.map((s) => `
     <div class="ysw-stat-card">
-      <p class="ysw-stat-card__label">${s.label}<span class="ysw-stat-card__trend">${s.trend}</span></p>
-      <p class="ysw-stat-card__val"><span data-target="${s.value}">0</span><em>${s.unit}</em></p>
+      <p class="ysw-stat-card__label">${yswEsc(s.label)}<span class="ysw-stat-card__trend">${yswEsc(s.trend)}</span></p>
+      <p class="ysw-stat-card__val"><span data-target="${s.value}">0</span><em>${yswEsc(s.unit)}</em></p>
     </div>`).join('');
 
-  // 数字滚动动画（requestAnimationFrame 补间）
-  document.querySelectorAll('.ysw-stat-card [data-target]').forEach(el => {
+  document.querySelectorAll('.ysw-stat-card [data-target]').forEach((el) => {
     const target = Number(el.dataset.target);
     const start = performance.now();
     const dur = 800;
@@ -41,30 +81,29 @@ function yswRenderStatCards(overview) {
   });
 }
 
-/* ---------- 3. 分类柱状图（宽度过渡动画） ---------- */
 function yswRenderBarChart(chartData) {
-  const max = Math.max(...chartData.map(d => d.count));
+  const max = Math.max(1, ...chartData.map(d => d.count));
   document.getElementById('ysw_chart_bars').innerHTML = chartData.map(d => `
     <div class="ysw-chart__row">
-      <span class="ysw-chart__label">${d.category}</span>
+      <span class="ysw-chart__label">${yswEsc(d.category)}</span>
       <div class="ysw-chart__track"><div class="ysw-chart__bar" data-w="${(d.count / max * 100).toFixed(1)}"></div></div>
       <span class="ysw-chart__val">${d.count}</span>
-    </div>`).join('');
+    </div>`).join('') || '<p class="ysw-empty">暂无职位数据</p>';
 
   requestAnimationFrame(() => {
-    document.querySelectorAll('.ysw-chart__bar').forEach(bar => {
-      bar.style.width = bar.dataset.w + '%';
-    });
+    document.querySelectorAll('.ysw-chart__bar').forEach(bar => { bar.style.width = bar.dataset.w + '%'; });
   });
 }
 
-/* ---------- 4. 本周沟通趋势 SVG 折线图（JS绘制） ---------- */
 function yswRenderLineChart(weekly) {
   const svg = document.getElementById('ysw_chart_line');
+  if (!weekly || weekly.length < 2) {
+    svg.innerHTML = '<text x="170" y="80" font-size="12" fill="#9ba1a8" text-anchor="middle">暂无趋势数据</text>';
+    return;
+  }
   const W = 340, H = 150, PAD = 24;
-  const max = Math.max(...weekly.map(d => d.value));
+  const max = Math.max(1, ...weekly.map(d => d.value));
   const stepX = (W - PAD * 2) / (weekly.length - 1);
-
   const pts = weekly.map((d, i) => [PAD + i * stepX, H - PAD - (d.value / max) * (H - PAD * 2)]);
   const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
   const area = `${path} L${pts[pts.length - 1][0]},${H - PAD} L${pts[0][0]},${H - PAD} Z`;
@@ -81,63 +120,132 @@ function yswRenderLineChart(weekly) {
           stroke-dasharray="900" stroke-dashoffset="900" style="animation:ysw_line_draw 1.2s ease forwards"/>
     ${pts.map((p, i) => `
       <circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="#00a9e0" stroke-width="2">
-        <title>${weekly[i].day}：${weekly[i].value}次</title>
+        <title>${yswEsc(weekly[i].day)}：${weekly[i].value}次</title>
       </circle>
-      <text x="${p[0]}" y="${H - 8}" font-size="10" fill="#9ba1a8" text-anchor="middle">${weekly[i].day}</text>
+      <text x="${p[0]}" y="${H - 8}" font-size="10" fill="#9ba1a8" text-anchor="middle">${yswEsc(weekly[i].day)}</text>
       <text x="${p[0]}" y="${p[1] - 8}" font-size="10" fill="#00a9e0" text-anchor="middle">${weekly[i].value}</text>`).join('')}
   `;
-  // 折线绘制动画
-  const style = document.createElement('style');
-  style.textContent = '@keyframes ysw_line_draw{to{stroke-dashoffset:0}}';
   if (!document.getElementById('ysw_line_anim_style')) {
+    const style = document.createElement('style');
     style.id = 'ysw_line_anim_style';
+    style.textContent = '@keyframes ysw_line_draw{to{stroke-dashoffset:0}}';
     document.head.appendChild(style);
   }
 }
 
-/* ---------- 5. 最新简历列表 ---------- */
 function yswRenderResumes(latestResumes) {
-  document.getElementById('ysw_resume_list').innerHTML = latestResumes.map(r => `
+  document.getElementById('ysw_resume_list').innerHTML = (latestResumes || []).map(r => `
     <div class="ysw-cell" style="padding:11px 0">
       ${yswAvatarHtml(r.name, 'ysw-avatar--sm')}
-      <span class="ysw-cell__title" style="font-size:13.5px">${r.name}<span style="font-size:11px;color:var(--ysw-text-light)"> 应聘 ${r.job}</span></span>
-      <span class="ysw-cell__desc">${r.time.slice(5)}</span>
-      <span class="ysw-status-tag ${r.status === '待查看' ? 'ysw-status-tag--off' : 'ysw-status-tag--on'}">${r.status}</span>
-    </div>`).join('');
+      <span class="ysw-cell__title" style="font-size:13.5px">${yswEsc(r.name)}<span style="font-size:11px;color:var(--ysw-text-light)"> 应聘 ${yswEsc(r.job)}</span></span>
+      <span class="ysw-cell__desc">${yswEsc(String(r.time).slice(5))}</span>
+      <span class="ysw-status-tag ${r.status === '待查看' ? 'ysw-status-tag--off' : 'ysw-status-tag--on'}">${yswEsc(r.status)}</span>
+    </div>`).join('') || '<p class="ysw-empty">暂无简历投递</p>';
 }
 
-/* ---------- 6. 职位管理数据（localStorage 优先，首次从接口加载） ---------- */
-async function yswLoadAdminJobs() {
-  const local = yswStore('ysw_admin_jobs');
-  if (local && local.length) {
-    yswAdminJobs = local;
-  } else {
-    yswAdminJobs = await yswFetch('jobs');
+async function yswLoadDashboard() {
+  try {
+    const stats = await yswApiRequest('/admin/stats/overview');
+    yswRenderStatCards(stats.overview);
+    yswRenderBarChart(stats.categoryChart);
+    yswRenderLineChart(stats.weeklyLine);
+    yswRenderResumes(stats.latestResumes);
+  } catch (err) {
+    if (err.code !== 401) yswToast(err.message || '统计数据加载失败');
   }
 }
 
-function yswSaveAdminJobs() {
-  yswStore('ysw_admin_jobs', yswAdminJobs);
+/* ---------- 4. 实体管理：切换与加载 ---------- */
+function yswSwitchEntity(entity) {
+  yswAdminState.entity = entity;
+  yswAdminState.page = 1;
+  yswAdminState.keyword = '';
+  const meta = YSW_ENTITY_META[entity];
+  document.getElementById('ysw_entity_title').textContent = meta.title;
+  document.getElementById('ysw_entity_desc').textContent = meta.desc;
+  document.getElementById('ysw_entity_add_text').textContent = meta.add;
+  const input = document.getElementById('ysw_entity_search');
+  input.placeholder = meta.search;
+  input.value = '';
+  yswLoadEntity();
 }
 
-/* ---------- 7. 职位列表渲染 ---------- */
-function yswRenderAdminJobs() {
-  const rows = document.getElementById('ysw_admin_rows');
-  rows.innerHTML = yswAdminJobs.map((j, i) => `
-    <div class="ysw-admin-row">
-      <span class="ysw-col-name"><i class="ysw-status-tag ysw-status-tag--on" style="background:rgba(0,169,224,.1);color:var(--ysw-primary)">${j.category}</i><span>${j.name}</span></span>
-      <span class="ysw-col-salary">${j.salary}</span>
-      <span class="ysw-col-status"><span class="ysw-status-tag ${j.off ? 'ysw-status-tag--off' : 'ysw-status-tag--on'}">${j.off ? '已下架' : '在招'}</span></span>
+async function yswLoadEntity() {
+  const { entity, page, size, keyword } = yswAdminState;
+  const rows = document.getElementById('ysw_entity_rows');
+  rows.innerHTML = '<div class="ysw-loading"><span class="ysw-spinner"></span>加载中...</div>';
+  try {
+    const data = await yswApiRequest(`/admin/${entity}?page=${page}&size=${size}&keyword=${encodeURIComponent(keyword)}`);
+    yswAdminState.total = data.total;
+    yswAdminState.list = data.list;
+    yswRenderEntityHead();
+    yswRenderEntityRows();
+    yswRenderPager();
+  } catch (err) {
+    if (err.code !== 401) {
+      rows.innerHTML = `<div class="ysw-empty">${yswEsc(err.message || '数据加载失败')}</div>`;
+    }
+  }
+}
+
+function yswRenderEntityHead() {
+  const heads = YSW_ENTITY_META[yswAdminState.entity].head;
+  document.getElementById('ysw_entity_head').innerHTML = heads.map((h, i) =>
+    `<span class="${i === 0 ? 'ysw-col-name' : 'ysw-col-mid'}">${h}</span>`).join('');
+}
+
+function yswRenderEntityRows() {
+  const entity = yswAdminState.entity;
+  const list = yswAdminState.list;
+  const rows = document.getElementById('ysw_entity_rows');
+  if (!list.length) {
+    rows.innerHTML = `<div class="ysw-empty"><svg class="ysw-icon"><use href="#i-empty"></use></svg><br>暂无数据</div>`;
+    return;
+  }
+
+  rows.innerHTML = list.map((item) => {
+    const ops = `
       <span class="ysw-col-ops">
-        <button class="ysw-op-btn" type="button" data-act="toggle" data-i="${i}">${j.off ? '上架' : '下架'}</button>
-        <button class="ysw-op-btn" type="button" data-act="edit" data-i="${i}">编辑</button>
-        <button class="ysw-op-btn ysw-op-btn--del" type="button" data-act="del" data-i="${i}">删除</button>
-      </span>
-    </div>`).join('') || `
-    <div class="ysw-empty"><svg class="ysw-icon"><use href="#i-empty"></use></svg><br>暂无职位，点击下方按钮新增</div>`;
+        <button class="ysw-op-btn" type="button" data-act="edit" data-id="${item.id}">编辑</button>
+        <button class="ysw-op-btn ysw-op-btn--del" type="button" data-act="del" data-id="${item.id}">删除</button>
+      </span>`;
+
+    if (entity === 'jobs') {
+      return `<div class="ysw-admin-row">
+        <span class="ysw-col-name"><i class="ysw-status-tag ysw-status-tag--on">${yswEsc(item.category)}</i><span>${yswEsc(item.name)}</span></span>
+        <span class="ysw-col-mid ysw-col-mid--salary">${yswEsc(item.salary)}</span>
+        <span class="ysw-col-mid">${yswEsc(item.city)}</span>
+        <span class="ysw-col-mid"><span class="ysw-status-tag ${item.off ? 'ysw-status-tag--off' : 'ysw-status-tag--on'}">${item.off ? '已下架' : '在招'}</span></span>
+        ${ops}
+      </div>`;
+    }
+    if (entity === 'companies') {
+      return `<div class="ysw-admin-row">
+        <span class="ysw-col-name"><span>${yswEsc(item.name)}</span></span>
+        <span class="ysw-col-mid">${yswEsc(item.industry)}</span>
+        <span class="ysw-col-mid">${yswEsc(item.city)}</span>
+        ${ops}
+      </div>`;
+    }
+    return `<div class="ysw-admin-row">
+      <span class="ysw-col-name"><span>${yswEsc(item.nickname)}</span></span>
+      <span class="ysw-col-mid">${yswEsc(item.phone)}</span>
+      <span class="ysw-col-mid"><span class="ysw-status-tag ${item.role === 'admin' ? 'ysw-status-tag--on' : 'ysw-status-tag--off'}">${item.role === 'admin' ? '管理员' : '求职者'}</span></span>
+      ${ops}
+    </div>`;
+  }).join('');
 }
 
-/* ---------- 8. 模态框工具 ---------- */
+function yswRenderPager() {
+  const { page, size, total } = yswAdminState;
+  const pages = Math.max(1, Math.ceil(total / size));
+  document.getElementById('ysw_entity_pager').innerHTML = `
+    <button class="ysw-pager__btn" type="button" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+    <span class="ysw-pager__info">第 ${page} / ${pages} 页 · 共 ${total} 条</span>
+    <button class="ysw-pager__btn" type="button" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>下一页</button>`;
+}
+
+/* ---------- 5. 模态框 ---------- */
 function yswAdminModalOpen(innerHtml) {
   let mask = document.getElementById('ysw_admin_modal');
   if (!mask) {
@@ -145,9 +253,7 @@ function yswAdminModalOpen(innerHtml) {
     mask.className = 'ysw-modal-mask';
     mask.id = 'ysw_admin_modal';
     mask.innerHTML = '<div class="ysw-modal"></div>';
-    mask.addEventListener('click', e => {
-      if (e.target === mask) mask.classList.remove('ysw-modal-mask--show');
-    });
+    mask.addEventListener('click', (e) => { if (e.target === mask) mask.classList.remove('ysw-modal-mask--show'); });
     document.body.appendChild(mask);
   }
   mask.querySelector('.ysw-modal').innerHTML = innerHtml;
@@ -159,112 +265,248 @@ function yswAdminModalClose() {
   if (mask) mask.classList.remove('ysw-modal-mask--show');
 }
 
-/* ---------- 9. 新增/编辑职位（共用表单模态框） ---------- */
-function yswAdminEditJob(index) {
-  const isAdd = index === -1;
-  const job = isAdd
-    ? { name: '', salary: '', city: '', category: '技术', desc: '岗位职责面谈。', exp: '1-3年', edu: '本科', area: '', companyId: 1, tags: [], welfare: [], hr: { name: '王女士', role: 'HR', active: '在线' }, date: new Date().toISOString().slice(0, 10) }
-    : yswAdminJobs[index];
+/* ---------- 6. 职位表单 ---------- */
+async function yswLoadCompanyOptions() {
+  if (yswCompaniesCache.length) return yswCompaniesCache;
+  try {
+    const data = await yswApiRequest('/admin/companies?page=1&size=200');
+    yswCompaniesCache = data.list;
+  } catch (e) { yswCompaniesCache = []; }
+  return yswCompaniesCache;
+}
 
+async function yswOpenJobModal(job) {
+  const isAdd = !job;
+  const companies = await yswLoadCompanyOptions();
+  const data = job || {
+    name: '', salary: '', city: '大连', area: '', exp: '1-3年', edu: '本科', category: '技术',
+    companyId: companies[0] ? companies[0].id : 1, desc: '', address: '', status: 1
+  };
   yswAdminModalOpen(`
     <p class="ysw-modal__head">${isAdd ? '新增职位' : '编辑职位'}</p>
     <div class="ysw-modal__body">
-      <div class="ysw-modal__field">
-        <label class="ysw-modal__label">职位名称</label>
-        <input class="ysw-modal__input" id="ysw_f_name" maxlength="20" value="${job.name}" placeholder="如：前端开发工程师">
-      </div>
-      <div class="ysw-modal__field">
-        <label class="ysw-modal__label">薪资</label>
-        <input class="ysw-modal__input" id="ysw_f_salary" maxlength="16" value="${job.salary}" placeholder="如：10-15K">
-      </div>
-      <div class="ysw-modal__field">
-        <label class="ysw-modal__label">城市</label>
-        <input class="ysw-modal__input" id="ysw_f_city" maxlength="10" value="${job.city}" placeholder="如：大连">
-      </div>
-      <div class="ysw-modal__field">
-        <label class="ysw-modal__label">分类</label>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">职位名称</label>
+        <input class="ysw-modal__input" id="ysw_f_name" maxlength="24" value="${yswEsc(data.name)}" placeholder="如：前端开发工程师"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">薪资</label>
+        <input class="ysw-modal__input" id="ysw_f_salary" maxlength="20" value="${yswEsc(data.salary)}" placeholder="如：10-15K"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">城市 / 区域</label>
+        <input class="ysw-modal__input" id="ysw_f_city" maxlength="20" value="${yswEsc(data.city + (data.area ? ' ' + data.area : ''))}" placeholder="如：大连 高新园区"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">所属公司</label>
+        <select class="ysw-modal__input" id="ysw_f_company">
+          ${companies.map(c => `<option value="${c.id}" ${c.id === data.companyId ? 'selected' : ''}>${yswEsc(c.name)}</option>`).join('')}
+        </select></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">分类</label>
         <select class="ysw-modal__input" id="ysw_f_category">
-          ${['技术', '产品', '设计', '运营', '销售', '职能'].map(c =>
-            `<option value="${c}" ${c === job.category ? 'selected' : ''}>${c}</option>`).join('')}
-        </select>
-      </div>
+          ${['技术', '产品', '设计', '运营', '销售', '职能'].map(c => `<option value="${c}" ${c === data.category ? 'selected' : ''}>${c}</option>`).join('')}
+        </select></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">经验 / 学历</label>
+        <input class="ysw-modal__input" id="ysw_f_exp" maxlength="20" value="${yswEsc(data.exp)}" placeholder="如：3-5年 / 本科"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">职位描述</label>
+        <textarea class="ysw-modal__input" id="ysw_f_desc" rows="3" placeholder="岗位职责与要求">${yswEsc(data.desc || '')}</textarea></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">状态</label>
+        <select class="ysw-modal__input" id="ysw_f_status">
+          <option value="1" ${data.status !== 0 ? 'selected' : ''}>在招</option>
+          <option value="0" ${data.status === 0 ? 'selected' : ''}>下架</option>
+        </select></div>
     </div>
     <div class="ysw-modal__foot">
       <button class="ysw-modal__btn" type="button" onclick="yswAdminModalClose()">取消</button>
       <button class="ysw-modal__btn ysw-modal__btn--primary" type="button" id="ysw_f_save">保存</button>
     </div>`);
 
-  document.getElementById('ysw_f_save').addEventListener('click', () => {
+  document.getElementById('ysw_f_save').addEventListener('click', async () => {
     const name = document.getElementById('ysw_f_name').value.trim();
     const salary = document.getElementById('ysw_f_salary').value.trim();
-    const city = document.getElementById('ysw_f_city').value.trim();
-    const category = document.getElementById('ysw_f_category').value;
+    const cityRaw = document.getElementById('ysw_f_city').value.trim();
+    const [city, area] = cityRaw.split(/\s+/);
+    const expRaw = document.getElementById('ysw_f_exp').value.trim();
     if (!name) return yswToast('请填写职位名称');
     if (!salary) return yswToast('请填写薪资范围');
     if (!city) return yswToast('请填写城市');
-
-    Object.assign(job, { name, salary, city, category });
-    if (isAdd) yswAdminJobs.unshift(job);
-    yswSaveAdminJobs();
-    yswAdminModalClose();
-    yswRenderAdminJobs();
-    yswToast(isAdd ? '新增职位成功' : '保存成功');
+    const payload = {
+      name, salary, city, area: area || '',
+      companyId: Number(document.getElementById('ysw_f_company').value),
+      category: document.getElementById('ysw_f_category').value,
+      exp: expRaw || '1-3年', edu: '本科',
+      desc: document.getElementById('ysw_f_desc').value.trim(),
+      status: Number(document.getElementById('ysw_f_status').value)
+    };
+    try {
+      if (isAdd) await yswApiRequest('/admin/jobs', { method: 'POST', body: payload });
+      else await yswApiRequest(`/admin/jobs/${job.id}`, { method: 'PUT', body: payload });
+      yswAdminModalClose();
+      yswToast(isAdd ? '新增职位成功' : '职位已更新');
+      yswLoadEntity();
+    } catch (err) { yswToast(err.message); }
   });
 }
 
-/* ---------- 10. 删除职位（确认模态框） ---------- */
-function yswAdminDelJob(index) {
-  const job = yswAdminJobs[index];
+/* ---------- 7. 公司表单 ---------- */
+function yswOpenCompanyModal(company) {
+  const isAdd = !company;
+  const data = company || {
+    name: '', industry: '互联网', scale: '100-499人', stage: '未融资',
+    city: '大连', address: '', intro: '', tags: []
+  };
   yswAdminModalOpen(`
-    <p class="ysw-modal__confirm-text">确定删除职位「${job.name}」吗？<br><span style="font-size:12px;color:var(--ysw-text-light)">删除后不可恢复</span></p>
+    <p class="ysw-modal__head">${isAdd ? '新增公司' : '编辑公司'}</p>
+    <div class="ysw-modal__body">
+      <div class="ysw-modal__field"><label class="ysw-modal__label">公司名称</label>
+        <input class="ysw-modal__input" id="ysw_c_name" maxlength="24" value="${yswEsc(data.name)}"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">行业</label>
+        <input class="ysw-modal__input" id="ysw_c_industry" maxlength="16" value="${yswEsc(data.industry)}"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">规模</label>
+        <input class="ysw-modal__input" id="ysw_c_scale" maxlength="16" value="${yswEsc(data.scale)}"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">融资阶段</label>
+        <input class="ysw-modal__input" id="ysw_c_stage" maxlength="16" value="${yswEsc(data.stage)}"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">城市 / 地址</label>
+        <input class="ysw-modal__input" id="ysw_c_city" maxlength="40" value="${yswEsc(data.city + (data.address ? ' ' + data.address : ''))}"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">公司简介</label>
+        <textarea class="ysw-modal__input" id="ysw_c_intro" rows="3">${yswEsc(data.intro || '')}</textarea></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">标签（逗号分隔）</label>
+        <input class="ysw-modal__input" id="ysw_c_tags" maxlength="60" value="${yswEsc((data.tags || []).join(','))}"></div>
+    </div>
+    <div class="ysw-modal__foot">
+      <button class="ysw-modal__btn" type="button" onclick="yswAdminModalClose()">取消</button>
+      <button class="ysw-modal__btn ysw-modal__btn--primary" type="button" id="ysw_c_save">保存</button>
+    </div>`);
+
+  document.getElementById('ysw_c_save').addEventListener('click', async () => {
+    const name = document.getElementById('ysw_c_name').value.trim();
+    if (!name) return yswToast('请填写公司名称');
+    const cityRaw = document.getElementById('ysw_c_city').value.trim().split(/\s+/);
+    const payload = {
+      name,
+      industry: document.getElementById('ysw_c_industry').value.trim(),
+      scale: document.getElementById('ysw_c_scale').value.trim(),
+      stage: document.getElementById('ysw_c_stage').value.trim(),
+      city: cityRaw[0] || '',
+      address: cityRaw.slice(1).join(' '),
+      intro: document.getElementById('ysw_c_intro').value.trim(),
+      tags: document.getElementById('ysw_c_tags').value.trim()
+    };
+    try {
+      if (isAdd) await yswApiRequest('/admin/companies', { method: 'POST', body: payload });
+      else await yswApiRequest(`/admin/companies/${company.id}`, { method: 'PUT', body: payload });
+      yswAdminModalClose();
+      yswToast(isAdd ? '新增公司成功' : '公司已更新');
+      yswCompaniesCache = [];
+      yswLoadEntity();
+    } catch (err) { yswToast(err.message); }
+  });
+}
+
+/* ---------- 8. 用户表单 ---------- */
+function yswOpenUserModal(user) {
+  const isAdd = !user;
+  const data = user || { nickname: '', phone: '', role: 'user', city: '', job: '', salary: '' };
+  yswAdminModalOpen(`
+    <p class="ysw-modal__head">${isAdd ? '新增用户' : '编辑用户'}</p>
+    <div class="ysw-modal__body">
+      <div class="ysw-modal__field"><label class="ysw-modal__label">昵称</label>
+        <input class="ysw-modal__input" id="ysw_u_nickname" maxlength="12" value="${yswEsc(data.nickname)}"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">手机号</label>
+        <input class="ysw-modal__input" id="ysw_u_phone" maxlength="11" value="${yswEsc(data.phone)}" ${isAdd ? '' : 'disabled'}></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">${isAdd ? '初始密码' : '重置密码（留空不修改）'}</label>
+        <input class="ysw-modal__input" id="ysw_u_password" maxlength="20" placeholder="6-20位"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">角色</label>
+        <select class="ysw-modal__input" id="ysw_u_role">
+          <option value="user" ${data.role !== 'admin' ? 'selected' : ''}>求职者</option>
+          <option value="admin" ${data.role === 'admin' ? 'selected' : ''}>管理员</option>
+        </select></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">意向职位 / 城市</label>
+        <input class="ysw-modal__input" id="ysw_u_job" maxlength="40" value="${yswEsc((data.job || '') + (data.city ? ' ' + data.city : ''))}"></div>
+    </div>
+    <div class="ysw-modal__foot">
+      <button class="ysw-modal__btn" type="button" onclick="yswAdminModalClose()">取消</button>
+      <button class="ysw-modal__btn ysw-modal__btn--primary" type="button" id="ysw_u_save">保存</button>
+    </div>`);
+
+  document.getElementById('ysw_u_save').addEventListener('click', async () => {
+    const nickname = document.getElementById('ysw_u_nickname').value.trim();
+    const phone = document.getElementById('ysw_u_phone').value.trim();
+    const password = document.getElementById('ysw_u_password').value;
+    const jobRaw = document.getElementById('ysw_u_job').value.trim().split(/\s+/);
+    if (!nickname) return yswToast('请填写昵称');
+    if (isAdd && !/^1[3-9]\d{9}$/.test(phone)) return yswToast('请填写正确的手机号');
+    if (isAdd && password.length < 6) return yswToast('初始密码至少 6 位');
+    const payload = {
+      nickname, phone, password,
+      role: document.getElementById('ysw_u_role').value,
+      job: jobRaw[0] || '', city: jobRaw.slice(1).join(' ')
+    };
+    try {
+      if (isAdd) await yswApiRequest('/admin/users', { method: 'POST', body: payload });
+      else await yswApiRequest(`/admin/users/${user.id}`, { method: 'PUT', body: payload });
+      yswAdminModalClose();
+      yswToast(isAdd ? '新增用户成功' : '用户已更新');
+      yswLoadEntity();
+    } catch (err) { yswToast(err.message); }
+  });
+}
+
+/* ---------- 9. 删除确认 ---------- */
+function yswOpenDeleteModal(entity, item) {
+  const label = entity === 'jobs' ? item.name : entity === 'companies' ? item.name : item.nickname;
+  yswAdminModalOpen(`
+    <p class="ysw-modal__confirm-text">确定删除「${yswEsc(label)}」吗？<br>
+      <span style="font-size:12px;color:var(--ysw-text-light)">删除后不可恢复</span></p>
     <div class="ysw-modal__foot">
       <button class="ysw-modal__btn" type="button" onclick="yswAdminModalClose()">取消</button>
       <button class="ysw-modal__btn ysw-modal__btn--primary" type="button" style="color:var(--ysw-red)" id="ysw_del_ok">删除</button>
     </div>`);
-  document.getElementById('ysw_del_ok').addEventListener('click', () => {
-    yswAdminJobs.splice(index, 1);
-    yswSaveAdminJobs();
-    yswAdminModalClose();
-    yswRenderAdminJobs();
-    yswToast('职位已删除');
+  document.getElementById('ysw_del_ok').addEventListener('click', async () => {
+    try {
+      await yswApiRequest(`/admin/${entity}/${item.id}`, { method: 'DELETE' });
+      yswAdminModalClose();
+      yswToast('删除成功');
+      yswLoadEntity();
+    } catch (err) { yswToast(err.message); }
   });
 }
 
-/* ---------- 11. 上架/下架 ---------- */
-function yswAdminToggleJob(index) {
-  const job = yswAdminJobs[index];
-  job.off = !job.off;
-  yswSaveAdminJobs();
-  yswRenderAdminJobs();
-  yswToast(job.off ? '职位已下架' : '职位已上架');
-}
+/* ---------- 10. 事件绑定 ---------- */
+function yswInitEntityEvents() {
+  document.getElementById('ysw_entity_search').addEventListener('input', (e) => {
+    clearTimeout(yswInitEntityEvents._timer);
+    yswInitEntityEvents._timer = setTimeout(() => {
+      yswAdminState.keyword = e.target.value.trim();
+      yswAdminState.page = 1;
+      yswLoadEntity();
+    }, 300);
+  });
 
-/* ---------- 12. 操作事件绑定（事件委托） ---------- */
-function yswInitJobOps() {
-  document.getElementById('ysw_admin_rows').addEventListener('click', e => {
+  document.getElementById('ysw_entity_add').addEventListener('click', () => {
+    const entity = yswAdminState.entity;
+    if (entity === 'jobs') yswOpenJobModal(null);
+    else if (entity === 'companies') yswOpenCompanyModal(null);
+    else yswOpenUserModal(null);
+  });
+
+  document.getElementById('ysw_entity_rows').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
-    const i = Number(btn.dataset.i);
-    if (btn.dataset.act === 'edit') yswAdminEditJob(i);
-    else if (btn.dataset.act === 'del') yswAdminDelJob(i);
-    else if (btn.dataset.act === 'toggle') yswAdminToggleJob(i);
+    const item = yswAdminState.list.find(x => String(x.id) === btn.dataset.id);
+    if (!item) return;
+    if (btn.dataset.act === 'del') yswOpenDeleteModal(yswAdminState.entity, item);
+    else if (yswAdminState.entity === 'jobs') yswOpenJobModal(item);
+    else if (yswAdminState.entity === 'companies') yswOpenCompanyModal(item);
+    else yswOpenUserModal(item);
   });
-  document.getElementById('ysw_admin_add').addEventListener('click', () => yswAdminEditJob(-1));
+
+  document.getElementById('ysw_entity_pager').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-page]');
+    if (!btn || btn.disabled) return;
+    yswAdminState.page = Number(btn.dataset.page);
+    yswLoadEntity();
+  });
 }
 
-/* ---------- 13. 页面初始化 ---------- */
-document.addEventListener('DOMContentLoaded', async () => {
+/* ---------- 11. 初始化 ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+  if (!yswAdminGuard()) return;
+  yswInitAdminHeader();
   yswInitAdminNav();
-  yswInitJobOps();
-
-  try {
-    const [stats] = await Promise.all([yswFetch('stats'), yswLoadAdminJobs()]);
-    yswRenderStatCards(stats.overview);
-    yswRenderBarChart(stats.categoryChart);
-    yswRenderLineChart(stats.weeklyLine);
-    yswRenderResumes(stats.latestResumes);
-    yswRenderAdminJobs();
-  } catch (err) {
-    yswToast('数据加载失败，请检查本地服务');
-  }
+  yswInitEntityEvents();
+  yswLoadDashboard();
 });

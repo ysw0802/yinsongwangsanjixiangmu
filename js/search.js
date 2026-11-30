@@ -1,7 +1,8 @@
 /* ============================================================
    搜索页逻辑：历史记录（localStorage 增删清空）、热门搜索、
    关键词实时搜索、分类筛选、结果渲染
-   作者：24001010802 ysw
+   作者：24001010802 尹松旺
+   时间：2026-11-30
    ============================================================ */
 
 const YSW_HOT_WORDS = ['前端工程师', 'Java', '数据分析', 'UI设计', '产品经理', '新媒体运营', '大连', '实习生'];
@@ -51,8 +52,8 @@ function yswDoSearch(kw) {
   yswRenderResult();
 }
 
-/* ---------- 4. 结果过滤与渲染 ---------- */
-function yswRenderResult() {
+/* ---------- 4. 结果过滤与渲染（调用搜索接口） ---------- */
+async function yswRenderResult() {
   const hasKw = !!yswCurKw;
   document.getElementById('ysw_discover').style.display = hasKw ? 'none' : 'block';
   document.getElementById('ysw_filter').style.display = hasKw ? 'flex' : 'none';
@@ -62,13 +63,21 @@ function yswRenderResult() {
   const listBox = document.getElementById('ysw_result_list');
   if (!hasKw) { listBox.innerHTML = ''; return; }
 
-  const kw = yswCurKw.toLowerCase();
-  const list = yswJobs.filter(j => {
-    const company = yswCompanies.find(c => c.id === j.companyId) || {};
-    const hitKw = (j.name + j.city + j.area + j.category + company.name + j.tags.join('')).toLowerCase().includes(kw);
-    const hitFilter = yswCurFilter === '全部' || j.category === yswCurFilter;
-    return hitKw && hitFilter;
-  });
+  let list = [];
+  try {
+    const cat = yswCurFilter === '全部' ? '' : `&category=${encodeURIComponent(yswCurFilter)}`;
+    const data = await yswApiRequest(`/jobs/search?kw=${encodeURIComponent(yswCurKw)}&page=1&size=50${cat}`, { redirectOn401: false });
+    list = data.list || [];
+  } catch (apiErr) {
+    // 离线兜底：本地关键词过滤
+    const kw = yswCurKw.toLowerCase();
+    list = yswJobs.filter(j => {
+      const company = yswCompanies.find(c => c.id === j.companyId) || {};
+      const hitKw = (j.name + j.city + j.area + j.category + company.name + j.tags.join('')).toLowerCase().includes(kw);
+      const hitFilter = yswCurFilter === '全部' || j.category === yswCurFilter;
+      return hitKw && hitFilter;
+    }).map(j => ({ ...j, company: yswCompanies.find(c => c.id === j.companyId) }));
+  }
 
   if (!list.length) {
     listBox.innerHTML = `<li class="ysw-empty">
@@ -78,7 +87,7 @@ function yswRenderResult() {
   }
 
   listBox.innerHTML = list.map(job => {
-    const company = yswCompanies.find(c => c.id === job.companyId) || {};
+    const company = job.company || yswCompanies.find(c => c.id === job.companyId) || {};
     return `
     <li class="ysw-job-card" style="background:var(--ysw-card)">
       <a href="job.html?id=${job.id}">
@@ -92,12 +101,12 @@ function yswRenderResult() {
           <span class="ysw-tag">${job.edu}</span>
         </div>
         <div class="ysw-job-card__company">
-          <img class="ysw-logo" src="images/company${job.companyId}.jpg" alt="${company.name}logo">
+          <img class="ysw-logo" src="${company.logo || `images/company${job.companyId}.jpg`}" alt="${company.name}logo">
           <div>
             <p class="ysw-job-card__company-name">${company.name || ''}</p>
             <p class="ysw-job-card__company-meta">${company.industry || ''} · ${company.scale || ''}</p>
           </div>
-          <p class="ysw-hr"><span class="ysw-hr__dot${job.hr.active === '在线' ? '' : ' ysw-hr__dot--offline'}"></span>${job.hr.name}·${job.hr.active}</p>
+          <p class="ysw-hr"><span class="ysw-hr__dot${(job.hr || {}).active === '在线' ? '' : ' ysw-hr__dot--offline'}"></span>${(job.hr || {}).name}·${(job.hr || {}).active}</p>
         </div>
       </a>
     </li>`;

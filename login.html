@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="author" content="24001010802 ysw">
-  <!-- 24001010802 ysw —— BOSS直聘（手机APP仿制）登录页 -->
-  <title>登录 - BOSS直聘 | 24001010802 ysw</title>
+  <meta name="author" content="24001010802 尹松旺">
+  <!-- 24001010802 尹松旺 —— 求职直聘 登录页（2026-11-30） -->
+  <title>登录 - 求职直聘 | 24001010802 尹松旺</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,8 +13,8 @@
 
     <!-- Logo 区 -->
     <div class="ysw-login__logo">
-      <img src="images/logo.jpg" alt="BOSS直聘logo">
-      <span class="ysw-login__logo-text">BOSS直聘</span>
+      <img src="images/logo.jpg" alt="求职直聘logo">
+      <span class="ysw-login__logo-text">求职直聘</span>
     </div>
     <p class="ysw-login__slogan">找工作，跟老板直接谈</p>
 
@@ -25,8 +25,12 @@
     </div>
     <div class="ysw-form">
       <svg class="ysw-icon"><use href="#i-lock"></use></svg>
-      <input type="text" id="ysw_code_input" placeholder="请输入验证码" maxlength="4" autocomplete="off">
-      <button class="ysw-form__code-btn" id="ysw_code_btn" type="button">获取验证码</button>
+      <input type="password" id="ysw_password_input" placeholder="请输入密码（6-20位）" maxlength="20" autocomplete="off">
+    </div>
+    <div class="ysw-form">
+      <svg class="ysw-icon"><use href="#i-shield"></use></svg>
+      <input type="text" id="ysw_captcha_input" placeholder="请输入图形验证码" maxlength="4" autocomplete="off">
+      <canvas class="ysw-captcha" id="ysw_captcha_canvas" width="92" height="36" title="点击刷新验证码"></canvas>
     </div>
     <p class="ysw-form-error" id="ysw_form_error"></p>
 
@@ -35,12 +39,18 @@
     <!-- 用户协议 -->
     <label class="ysw-agreement">
       <span class="ysw-agreement__check" id="ysw_agree_check">✓</span>
-      <span>我已阅读并同意 <a href="javascript:yswToast('协议为演示内容')">《用户协议》</a> 和 <a href="javascript:yswToast('协议为演示内容')">《隐私政策》</a>，未注册的手机号将自动创建账号</span>
+      <span>我已阅读并同意 <a href="javascript:yswToast('协议为演示内容')">《用户协议》</a> 和 <a href="javascript:yswToast('协议为演示内容')">《隐私政策》</a></span>
     </label>
 
+    <p class="ysw-login__links">
+      <a href="register.html">没有账号？立即注册</a>
+      <span>·</span>
+      <a href="admin.html">管理员入口</a>
+    </p>
+
     <!-- 演示提示 -->
-    <p style="margin-top:auto;padding:22px 0 calc(22px + env(safe-area-inset-bottom));text-align:center;font-size:12px;color:var(--ysw-text-light)">
-      演示账号：13812340000 · 验证码任意4位数字
+    <p class="ysw-login__demo">
+      演示账号：13812340000 / 123456 · 管理员：13800000000 / admin123
     </p>
   </div>
 

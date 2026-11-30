@@ -1,8 +1,9 @@
 /* ============================================================
-   BOSS直聘（手机APP仿制）公共脚本
-   作者：24001010802 ysw
-   说明：提供 SVG 图标库、底部导航渲染、fetch 接口封装、
-        Toast 轻提示、返回顶部等公共能力，供各页面复用。
+   求职直聘（移动端网站）公共脚本
+   作者：24001010802 尹松旺（ysw）
+   时间：2026-11-30
+   说明：提供 SVG 图标库、Token 登录态、REST 接口封装、
+        离线 JSON 兜底、底部导航、Toast、返回顶部等公共能力。
    ============================================================ */
 
 /* ---------- 1. SVG 图标库（本地内联，无任何网络资源） ---------- */
@@ -56,17 +57,94 @@ document.addEventListener('DOMContentLoaded', () => {
   document.body.insertAdjacentHTML('afterbegin', YSW_ICONS);
 });
 
-/* ---------- 2. fetch 接口封装（统一访问 data/ 目录下的 mock 接口） ---------- */
+/* ---------- 2. 登录态（token）与 REST 接口封装 ---------- */
+const YSW_API_BASE = '/api';
+const YSW_TOKEN_KEY = 'ysw_token';
+
+function yswGetToken() { return localStorage.getItem(YSW_TOKEN_KEY) || ''; }
+
+/** 保存登录态：token + 用户信息 + 资料缓存 */
+function yswSetAuth(token, user) {
+  localStorage.setItem(YSW_TOKEN_KEY, token);
+  yswStore('ysw_user', user);
+  yswStore('ysw_logged_in', true);
+  const old = yswStore('ysw_profile') || {};
+  yswStore('ysw_profile', Object.assign(old, {
+    name: user.nickname, phone: user.phone, job: user.job || old.job || '',
+    city: user.city || old.city || '', salary: user.salary || old.salary || ''
+  }));
+}
+
+function yswClearAuth() {
+  localStorage.removeItem(YSW_TOKEN_KEY);
+  localStorage.removeItem('ysw_user');
+  yswStore('ysw_logged_in', false);
+}
+
+function yswGetUser() { return yswStore('ysw_user'); }
+function yswIsLoggedIn() { return !!yswGetToken(); }
+
+/** 未登录时跳转登录页，并记录回跳地址 */
+function yswRedirectLogin() {
+  if (location.protocol === 'file:' || /^(login|register)\.html/.test(location.pathname)) return;
+  const back = location.pathname.split('/').pop() + location.search;
+  location.href = `login.html?redirect=${encodeURIComponent(back)}`;
+}
+
 /**
- * 请求 mock 数据接口
- * @param {string} api - 接口地址，如 'jobs'
- * @returns {Promise<any>} 接口返回的 data 字段
+ * 调用后端 REST 接口，统一处理 {code,message,data}
+ * @param {string} path 接口路径，如 '/jobs/list?page=1'
+ * @param {{method?:string, body?:object, redirectOn401?:boolean}} options
+ */
+async function yswApiRequest(path, options = {}) {
+  const { method = 'GET', body = null, redirectOn401 = true } = options;
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  const token = yswGetToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`${YSW_API_BASE}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let json;
+  try { json = await res.json(); } catch { throw new Error('接口返回格式错误'); }
+
+  if (res.status === 401 && redirectOn401) {
+    yswClearAuth();
+    yswRedirectLogin();
+  }
+  if (json.code !== 0) {
+    const err = new Error(json.message || '请求失败');
+    err.code = json.code;
+    throw err;
+  }
+  return json.data;
+}
+
+/**
+ * 页面读取数据的统一入口：优先调用真实接口，失败时回退到 data/*.json
+ * @param {string} api 'jobs' | 'companies' | 'chats'
  */
 async function yswFetch(api) {
+  const endpoints = {
+    jobs: '/jobs/list?page=1&size=200',
+    companies: '/companies/list?page=1&size=200',
+    chats: '/chats/list'
+  };
+  if (endpoints[api]) {
+    try {
+      const data = await yswApiRequest(endpoints[api], { redirectOn401: false });
+      return data.list || data;
+    } catch (e) {
+      // 后端未启动或处于离线打包环境，继续走本地 JSON
+    }
+  }
   const res = await fetch(`data/${api}.json`, { headers: { 'Cache-Control': 'no-cache' } });
   if (!res.ok) throw new Error(`接口 ${api} 请求失败：${res.status}`);
   const json = await res.json();
-  if (json.code !== 0) throw new Error(json.msg || '接口返回异常');
+  if (json.code !== 0) throw new Error(json.message || '接口返回异常');
   return json.data;
 }
 
@@ -123,6 +201,13 @@ function yswRenderTabbar(activeKey) {
 }
 
 /* ---------- 6. localStorage 存取工具 ---------- */
+// HTML 转义，防止接口数据破坏页面结构
+function yswEsc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
 function yswStore(key, val) {
   if (val === undefined) {
     try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }

@@ -1,6 +1,7 @@
 /* ============================================================
    公司详情页逻辑：按 id 拉取公司信息 + 该公司在招职位列表
-   作者：24001010802 ysw
+   作者：24001010802 尹松旺
+   时间：2026-11-30
    ============================================================ */
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -9,11 +10,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const id = Number(yswQuery('id')) || 1;
   try {
-    const [companies, jobs] = await Promise.all([yswFetch('companies'), yswFetch('jobs')]);
-    const c = companies.find(x => x.id === id);
+    let c; let jobs;
+    try {
+      // 公司详情接口：一次返回公司信息与在招职位
+      const detail = await yswApiRequest(`/companies/detail?id=${id}`, { redirectOn401: false });
+      c = detail.company;
+      jobs = detail.jobs || [];
+    } catch (apiErr) {
+      const [companies, allJobs] = await Promise.all([yswFetch('companies'), yswFetch('jobs')]);
+      c = companies.find(x => x.id === id);
+      jobs = allJobs.filter(j => j.companyId === id);
+    }
     if (!c) throw new Error('公司不存在');
 
-    document.title = `${c.name} - BOSS直聘 | 24001010802 ysw`;
+    document.title = `${c.name} - 求职直聘 | 24001010802 尹松旺`;
     document.getElementById('ysw_c_logo').src = c.logo;
     document.getElementById('ysw_c_name').textContent = c.name;
     document.getElementById('ysw_c_meta').textContent = `${c.industry} · ${c.scale} · ${c.stage}`;

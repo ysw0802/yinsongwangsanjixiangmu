@@ -1,7 +1,8 @@
 /* ============================================================
    “我的”页面逻辑：资料读取（localStorage）、时段问候语、
    收藏数量统计、简历完整度圆环动画、退出登录确认
-   作者：24001010802 ysw
+   作者：24001010802 尹松旺
+   时间：2026-11-30
    ============================================================ */
 
 /* ---------- 1. 时段问候语（JS效果） ---------- */
@@ -16,12 +17,17 @@ function yswGreeting() {
   document.getElementById('ysw_me_greeting').textContent = text;
 }
 
-/* ---------- 2. 资料渲染（与设置页共享 localStorage 数据） ---------- */
+/* ---------- 2. 资料渲染（登录用户优先取接口返回的用户信息） ---------- */
 function yswRenderProfile() {
+  const user = yswGetUser();
   const p = yswStore('ysw_profile') || {};
-  document.getElementById('ysw_me_name').textContent = p.name || '求职者';
+  const name = (user && user.nickname) || p.name || '求职者';
+  document.getElementById('ysw_me_name').textContent = name;
 
-  const intent = p.job ? `${p.job} · ${p.city || '不限'} · ${p.salary || '面议'}` : '';
+  const job = (user && user.job) || p.job;
+  const city = (user && user.city) || p.city;
+  const salary = (user && user.salary) || p.salary;
+  const intent = job ? `${job} · ${city || '不限'} · ${salary || '面议'}` : '';
   document.getElementById('ysw_intent_row').style.display = intent ? 'flex' : 'none';
   document.getElementById('ysw_intent_text').textContent = intent;
 }
@@ -104,8 +110,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <button class="ysw-modal__btn" type="button" onclick="document.getElementById('ysw_modal_mask').classList.remove('ysw-modal-mask--show')">取消</button>
         <button class="ysw-modal__btn ysw-modal__btn--primary" type="button" id="ysw_logout_ok">退出</button>
       </div>`);
-    document.getElementById('ysw_logout_ok').addEventListener('click', () => {
-      yswStore('ysw_logged_in', false);
+    document.getElementById('ysw_logout_ok').addEventListener('click', async () => {
+      try { await yswApiRequest('/auth/logout', { method: 'POST', redirectOn401: false }); } catch (e) { /* 忽略 */ }
+      yswClearAuth();
       yswToast('已退出登录');
       setTimeout(() => location.href = 'login.html', 800);
     });

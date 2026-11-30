@@ -1,14 +1,32 @@
 /* ============================================================
    个人设置页逻辑：资料编辑（模态框）、开关持久化（localStorage）、
    清除缓存、退出登录
-   作者：24001010802 ysw
+   作者：24001010802 尹松旺
+   时间：2026-11-30
    ============================================================ */
 
 const YSW_SW_KEYS = ['ysw_sw_push', 'ysw_sw_sound', 'ysw_sw_hide'];
 
 /* ---------- 1. 资料读取与渲染 ---------- */
 function yswGetProfile() {
-  return yswStore('ysw_profile') || {};
+  const user = yswGetUser() || {};
+  const p = yswStore('ysw_profile') || {};
+  return Object.assign({}, p, {
+    name: user.nickname || p.name,
+    phone: user.phone || p.phone,
+    job: user.job || p.job,
+    city: user.city || p.city,
+    salary: user.salary || p.salary
+  });
+}
+
+/** 已登录时把资料同步到后端 */
+async function yswSyncProfile(data) {
+  if (!yswIsLoggedIn()) return;
+  try {
+    const user = await yswApiRequest('/user/profile', { method: 'PUT', body: data, redirectOn401: false });
+    yswStore('ysw_user', user);
+  } catch (e) { /* 离线时只保存本地 */ }
 }
 
 function yswRenderProfile() {
@@ -56,10 +74,11 @@ function yswEditName() {
       <button class="ysw-modal__btn" type="button" onclick="yswSettingsModalClose()">取消</button>
       <button class="ysw-modal__btn ysw-modal__btn--primary" type="button" id="ysw_name_save">保存</button>
     </div>`);
-  document.getElementById('ysw_name_save').addEventListener('click', () => {
+  document.getElementById('ysw_name_save').addEventListener('click', async () => {
     const val = document.getElementById('ysw_name_input').value.trim();
     if (!val) return yswToast('姓名不能为空');
     yswStore('ysw_profile', Object.assign(p, { name: val }));
+    await yswSyncProfile({ nickname: val, city: p.city, job: p.job, salary: p.salary });
     yswSettingsModalClose();
     yswRenderProfile();
     yswToast('姓名已更新');
@@ -89,12 +108,13 @@ function yswEditIntent() {
       <button class="ysw-modal__btn" type="button" onclick="yswSettingsModalClose()">取消</button>
       <button class="ysw-modal__btn ysw-modal__btn--primary" type="button" id="ysw_intent_save">保存</button>
     </div>`);
-  document.getElementById('ysw_intent_save').addEventListener('click', () => {
+  document.getElementById('ysw_intent_save').addEventListener('click', async () => {
     const job = document.getElementById('ysw_intent_job').value.trim();
     const city = document.getElementById('ysw_intent_city').value.trim();
     const salary = document.getElementById('ysw_intent_salary').value.trim();
     if (!job) return yswToast('请填写期望职位');
     yswStore('ysw_profile', Object.assign(p, { job, city, salary }));
+    await yswSyncProfile({ nickname: p.name, job, city, salary });
     yswSettingsModalClose();
     yswRenderProfile();
     yswToast('求职意向已更新');
@@ -144,8 +164,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <button class="ysw-modal__btn" type="button" onclick="yswSettingsModalClose()">取消</button>
         <button class="ysw-modal__btn ysw-modal__btn--primary" type="button" id="ysw_set_logout_ok">退出</button>
       </div>`);
-    document.getElementById('ysw_set_logout_ok').addEventListener('click', () => {
-      yswStore('ysw_logged_in', false);
+    document.getElementById('ysw_set_logout_ok').addEventListener('click', async () => {
+      try { await yswApiRequest('/auth/logout', { method: 'POST', redirectOn401: false }); } catch (e) { /* 忽略 */ }
+      yswClearAuth();
       location.href = 'login.html';
     });
   });

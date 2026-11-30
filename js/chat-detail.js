@@ -1,7 +1,8 @@
 /* ============================================================
    聊天详情页逻辑：消息气泡渲染、发送消息、HR模拟自动回复、
    滚动到底部、职位上下文卡片、本地消息持久化
-   作者：24001010802 ysw
+   作者：24001010802 尹松旺
+   时间：2026-11-30
    ============================================================ */
 
 let yswChat = null;       // 当前会话
@@ -84,11 +85,17 @@ function yswMarkReadNow() {
 document.addEventListener('DOMContentLoaded', async () => {
   const id = Number(yswQuery('id')) || 1;
   try {
-    const chats = await yswFetch('chats');
-    yswChat = chats.find(c => c.id === id);
+    let chat;
+    try {
+      chat = await yswApiRequest(`/chats/detail?id=${id}`, { redirectOn401: false });
+    } catch (apiErr) {
+      const chats = await yswFetch('chats');
+      chat = chats.find(c => c.id === id);
+    }
+    yswChat = chat;
     if (!yswChat) throw new Error('会话不存在');
 
-    document.title = `${yswChat.name} - BOSS直聘 | 24001010802 ysw`;
+    document.title = `${yswChat.name} - 求职直聘 | 24001010802 尹松旺`;
     document.getElementById('ysw_peer_name').textContent = `${yswChat.name}·${yswChat.role}`;
     document.getElementById('ysw_peer_status').textContent = yswChat.companyName;
 
