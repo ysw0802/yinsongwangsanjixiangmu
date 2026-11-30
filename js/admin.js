@@ -282,6 +282,7 @@ async function yswOpenJobModal(job) {
     name: '', salary: '', city: '大连', area: '', exp: '1-3年', edu: '本科', category: '技术',
     companyId: companies[0] ? companies[0].id : 1, desc: '', address: '', status: 1
   };
+  const statusVal = job ? (job.off ? 0 : 1) : 1;
   yswAdminModalOpen(`
     <p class="ysw-modal__head">${isAdd ? '新增职位' : '编辑职位'}</p>
     <div class="ysw-modal__body">
@@ -305,8 +306,8 @@ async function yswOpenJobModal(job) {
         <textarea class="ysw-modal__input" id="ysw_f_desc" rows="3" placeholder="岗位职责与要求">${yswEsc(data.desc || '')}</textarea></div>
       <div class="ysw-modal__field"><label class="ysw-modal__label">状态</label>
         <select class="ysw-modal__input" id="ysw_f_status">
-          <option value="1" ${data.status !== 0 ? 'selected' : ''}>在招</option>
-          <option value="0" ${data.status === 0 ? 'selected' : ''}>下架</option>
+          <option value="1" ${statusVal === 1 ? 'selected' : ''}>在招</option>
+          <option value="0" ${statusVal === 0 ? 'selected' : ''}>下架</option>
         </select></div>
     </div>
     <div class="ysw-modal__foot">
