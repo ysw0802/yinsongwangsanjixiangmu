@@ -23,7 +23,8 @@ function yswSqlValue(v) {
 
 const tables = yswDb.prepare(`
   SELECT name, sql FROM sqlite_master
-  WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'tokens'
+  WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+    AND name NOT IN ('tokens', 'ysw_tokens')
   ORDER BY name
 `).all();
 

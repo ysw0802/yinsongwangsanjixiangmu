@@ -1256,9 +1256,10 @@ button { cursor: pointer; }
 .ysw-modal {
   width: 86%;
   max-width: 400px;
+  max-height: 84vh;
+  overflow-y: auto;
   background: #fff;
   border-radius: 14px;
-  overflow: hidden;
   animation: ysw-modal-up 0.25s ease;
 }
 

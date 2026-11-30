@@ -15,7 +15,7 @@
 | JS 全局变量/函数 | 以 `ysw` 开头，小驼峰，语义化 | `yswFetch`、`yswRenderJobs`、`yswAdminState` |
 | JS 常量 | 全大写 + 下划线 | `YSW_GRID_ITEMS`、`YSW_API_BASE` |
 | 页面私有变量 | 同样使用 `ysw` 前缀，避免全局污染 | `yswCurTab`、`yswCaptchaCode` |
-| 数据库表 | 小写复数，下划线分隔 | `users`、`companies`、`jobs`、`daily_stats` |
+| 数据库表 | 小写复数，下划线分隔 | `ysw_users`、`ysw_companies`、`ysw_jobs`、`ysw_daily_stats` |
 | 数据库字段 | 小写，下划线分隔 | `salary_low`、`company_id`、`created_at` |
 | 文件名 | 全英文小写，短横线分隔 | `company-detail.html`、`reset-db.mjs` |
 | 接口路径 | RESTful 风格，小写复数 | `/api/jobs/detail?id=1`、`/api/admin/companies/3` |
@@ -25,7 +25,7 @@
 ```
 ├── *.html              # 前台页面（首页/列表/详情/登录/注册/我的/AI/关于）
 ├── admin.html          # 后台管理页（不计入前台 8 页）
-├── css/style.css       # 唯一样式文件，手写 CSS
+├── css/yinsongwang.css       # 唯一样式文件，手写 CSS
 ├── js/                 # 公共脚本 + 各页面脚本
 │   ├── common.js       # 图标库、Token、接口封装、tabbar
 │   └── *.js            # 页面脚本

@@ -20,7 +20,7 @@ export const yswDb = new DatabaseSync(YSW_DB_PATH);
 /* ---------- 1. 建表（按依赖顺序） ---------- */
 export function yswInitSchema() {
   yswDb.exec(`
-    CREATE TABLE IF NOT EXISTS users (
+    CREATE TABLE IF NOT EXISTS ysw_users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       phone TEXT NOT NULL UNIQUE,
       password TEXT NOT NULL,
@@ -32,7 +32,7 @@ export function yswInitSchema() {
       created_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS companies (
+    CREATE TABLE IF NOT EXISTS ysw_companies (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       logo TEXT DEFAULT '',
@@ -46,7 +46,7 @@ export function yswInitSchema() {
       created_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS jobs (
+    CREATE TABLE IF NOT EXISTS ysw_jobs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       salary TEXT DEFAULT '',
@@ -69,7 +69,7 @@ export function yswInitSchema() {
       created_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS chats (
+    CREATE TABLE IF NOT EXISTS ysw_chats (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       job_id INTEGER DEFAULT 0,
       job_name TEXT DEFAULT '',
@@ -85,7 +85,7 @@ export function yswInitSchema() {
       created_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS resumes (
+    CREATE TABLE IF NOT EXISTS ysw_resumes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       job TEXT DEFAULT '',
@@ -94,22 +94,22 @@ export function yswInitSchema() {
       created_at TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS daily_stats (
+    CREATE TABLE IF NOT EXISTS ysw_daily_stats (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       day TEXT NOT NULL,
       chat_count INTEGER DEFAULT 0
     );
 
-    CREATE TABLE IF NOT EXISTS tokens (
+    CREATE TABLE IF NOT EXISTS ysw_tokens (
       token TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL,
       role TEXT NOT NULL,
       expires_at INTEGER NOT NULL
     );
 
-    CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company_id);
-    CREATE INDEX IF NOT EXISTS idx_jobs_category ON jobs(category);
-    CREATE INDEX IF NOT EXISTS idx_chats_job ON chats(job_id);
+    CREATE INDEX IF NOT EXISTS ysw_idx_jobs_company ON ysw_jobs(company_id);
+    CREATE INDEX IF NOT EXISTS ysw_idx_jobs_category ON ysw_jobs(category);
+    CREATE INDEX IF NOT EXISTS ysw_idx_chats_job ON ysw_chats(job_id);
   `);
 }
 
@@ -122,7 +122,7 @@ function yswReadSeed(name) {
 
 /* ---------- 3. 首次启动导入种子数据 ---------- */
 export function yswSeedIfEmpty() {
-  const count = yswDb.prepare('SELECT COUNT(*) AS c FROM jobs').get().c;
+  const count = yswDb.prepare('SELECT COUNT(*) AS c FROM ysw_jobs').get().c;
   if (count > 0) return false;
 
   const now = new Date().toISOString();
@@ -133,7 +133,7 @@ export function yswSeedIfEmpty() {
 
   // 3.1 企业
   const insCompany = yswDb.prepare(`
-    INSERT INTO companies (id, name, logo, industry, scale, stage, city, address, intro, tags, created_at)
+    INSERT INTO ysw_companies (id, name, logo, industry, scale, stage, city, address, intro, tags, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   for (const c of companies) {
@@ -143,7 +143,7 @@ export function yswSeedIfEmpty() {
 
   // 3.2 职位
   const insJob = yswDb.prepare(`
-    INSERT INTO jobs (id, name, salary, salary_low, city, area, exp, edu, category, company_id,
+    INSERT INTO ysw_jobs (id, name, salary, salary_low, city, area, exp, edu, category, company_id,
       tags, welfare, description, address, hr_name, hr_role, hr_active, status, date, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
@@ -156,7 +156,7 @@ export function yswSeedIfEmpty() {
 
   // 3.3 会话
   const insChat = yswDb.prepare(`
-    INSERT INTO chats (id, job_id, job_name, salary, name, role, company_id, company_name,
+    INSERT INTO ysw_chats (id, job_id, job_name, salary, name, role, company_id, company_name,
       unread, time, last_msg, messages, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
@@ -167,21 +167,21 @@ export function yswSeedIfEmpty() {
 
   // 3.4 简历投递
   const insResume = yswDb.prepare(`
-    INSERT INTO resumes (name, job, time, status, created_at) VALUES (?, ?, ?, ?, ?)
+    INSERT INTO ysw_resumes (name, job, time, status, created_at) VALUES (?, ?, ?, ?, ?)
   `);
   for (const r of stats.latestResumes || []) {
     insResume.run(r.name, r.job, r.time, r.status, now);
   }
 
   // 3.5 近 7 天沟通量
-  const insDaily = yswDb.prepare('INSERT INTO daily_stats (day, chat_count) VALUES (?, ?)');
+  const insDaily = yswDb.prepare('INSERT INTO ysw_daily_stats (day, chat_count) VALUES (?, ?)');
   for (const d of stats.weeklyLine || []) {
     insDaily.run(d.day, d.value);
   }
 
   // 3.6 内置账号（密码均为 scrypt 加盐哈希）
   const insUser = yswDb.prepare(`
-    INSERT INTO users (phone, password, nickname, role, city, job, salary, created_at)
+    INSERT INTO ysw_users (phone, password, nickname, role, city, job, salary, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
   insUser.run('13800000000', yswHashPassword('admin123'), '平台管理员', 'admin', '大连', '运营管理', '', now);

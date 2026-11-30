@@ -48,11 +48,11 @@ function yswGetUser(req) {
   if (!token) return null;
   const row = yswDb.prepare(`
     SELECT u.id, u.phone, u.nickname, u.role, u.city, u.job, u.salary, t.expires_at
-    FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token = ?
+    FROM ysw_tokens t JOIN ysw_users u ON u.id = t.user_id WHERE t.token = ?
   `).get(token);
   if (!row) return null;
   if (Number(row.expires_at) < Date.now()) {
-    yswDb.prepare('DELETE FROM tokens WHERE token = ?').run(token);
+    yswDb.prepare('DELETE FROM ysw_tokens WHERE token = ?').run(token);
     return null;
   }
   return row;
@@ -60,7 +60,7 @@ function yswGetUser(req) {
 
 function yswIssueToken(user) {
   const token = yswCreateTokenValue();
-  yswDb.prepare('INSERT INTO tokens (token, user_id, role, expires_at) VALUES (?, ?, ?, ?)')
+  yswDb.prepare('INSERT INTO ysw_tokens (token, user_id, role, expires_at) VALUES (?, ?, ?, ?)')
     .run(token, user.id, user.role, Date.now() + TOKEN_TTL);
   return token;
 }
@@ -119,7 +119,7 @@ function yswPager(url) {
 const yswJobSelect = `
   SELECT j.*, c.name AS company_name, c.logo AS company_logo,
          c.industry AS company_industry, c.scale AS company_scale
-  FROM jobs j LEFT JOIN companies c ON c.id = j.company_id
+  FROM ysw_jobs j LEFT JOIN ysw_companies c ON c.id = j.company_id
 `;
 
 function yswQueryJobs({ page, size, offset, keyword = '', category = '', companyId = 0, sort = '' }) {
@@ -133,7 +133,7 @@ function yswQueryJobs({ page, size, offset, keyword = '', category = '', company
   if (category && category !== '全部') { where.push('j.category = ?'); params.push(category); }
   if (companyId) { where.push('j.company_id = ?'); params.push(companyId); }
   const whereSql = `WHERE ${where.join(' AND ')}`;
-  const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM jobs j LEFT JOIN companies c ON c.id = j.company_id ${whereSql}`)
+  const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM ysw_jobs j LEFT JOIN ysw_companies c ON c.id = j.company_id ${whereSql}`)
     .get(...params).c;
   let order = 'ORDER BY j.id ASC';
   if (sort === 'new') order = 'ORDER BY j.date DESC, j.id DESC';
@@ -232,14 +232,14 @@ async function yswHandleApi(req, res, url) {
     if (!/^1[3-9]\d{9}$/.test(phone)) return yswFail(res, 4001, '手机号格式不正确');
     if (!/^.{6,20}$/.test(password)) return yswFail(res, 4002, '密码长度需为 6-20 位');
     if (!nickname || nickname.length > 12) return yswFail(res, 4003, '昵称需为 1-12 个字符');
-    if (yswDb.prepare('SELECT id FROM users WHERE phone = ?').get(phone)) {
+    if (yswDb.prepare('SELECT id FROM ysw_users WHERE phone = ?').get(phone)) {
       return yswFail(res, 4004, '该手机号已注册');
     }
     const now = new Date().toISOString();
     const info = yswDb.prepare(`
-      INSERT INTO users (phone, password, nickname, role, created_at) VALUES (?, ?, ?, 'user', ?)
+      INSERT INTO ysw_users (phone, password, nickname, role, created_at) VALUES (?, ?, ?, 'user', ?)
     `).run(phone, yswHashPassword(password), nickname, now);
-    const user = yswDb.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+    const user = yswDb.prepare('SELECT * FROM ysw_users WHERE id = ?').get(info.lastInsertRowid);
     return yswOk(res, { token: yswIssueToken(user), user: yswMapUser(user) }, '注册成功');
   }
 
@@ -247,7 +247,7 @@ async function yswHandleApi(req, res, url) {
     const body = await yswReadBody(req);
     const phone = String(body.phone || '').trim();
     const password = String(body.password || '');
-    const user = yswDb.prepare('SELECT * FROM users WHERE phone = ?').get(phone);
+    const user = yswDb.prepare('SELECT * FROM ysw_users WHERE phone = ?').get(phone);
     if (!user || !yswVerifyPassword(password, user.password)) {
       return yswFail(res, 4005, '手机号或密码错误', 400);
     }
@@ -257,7 +257,7 @@ async function yswHandleApi(req, res, url) {
   if (p === '/api/auth/logout' && method === 'POST') {
     const header = req.headers.authorization || '';
     if (header.startsWith('Bearer ')) {
-      yswDb.prepare('DELETE FROM tokens WHERE token = ?').run(header.slice(7));
+      yswDb.prepare('DELETE FROM ysw_tokens WHERE token = ?').run(header.slice(7));
     }
     return yswOk(res, null, '已退出登录');
   }
@@ -277,9 +277,9 @@ async function yswHandleApi(req, res, url) {
     const job = String(body.job ?? user.job ?? '').trim();
     const salary = String(body.salary ?? user.salary ?? '').trim();
     if (!nickname) return yswFail(res, 4006, '昵称不能为空');
-    yswDb.prepare('UPDATE users SET nickname = ?, city = ?, job = ?, salary = ? WHERE id = ?')
+    yswDb.prepare('UPDATE ysw_users SET nickname = ?, city = ?, job = ?, salary = ? WHERE id = ?')
       .run(nickname, city, job, salary, user.id);
-    const fresh = yswDb.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+    const fresh = yswDb.prepare('SELECT * FROM ysw_users WHERE id = ?').get(user.id);
     return yswOk(res, yswMapUser(fresh), '资料已更新');
   }
 
@@ -312,10 +312,10 @@ async function yswHandleApi(req, res, url) {
     const row = yswDb.prepare(`${yswJobSelect} WHERE j.id = ?`).get(id);
     if (!row) return yswFail(res, 404, '职位不存在', 404);
     const job = yswMapJob(row);
-    const companyRow = yswDb.prepare('SELECT * FROM companies WHERE id = ?').get(row.company_id);
+    const companyRow = yswDb.prepare('SELECT * FROM ysw_companies WHERE id = ?').get(row.company_id);
     const similar = yswDb.prepare(`${yswJobSelect} WHERE j.category = ? AND j.id <> ? AND j.status = 1 LIMIT 3`)
       .all(row.category, id).map(yswMapJob);
-    const chat = yswDb.prepare('SELECT id FROM chats WHERE job_id = ? LIMIT 1').get(id);
+    const chat = yswDb.prepare('SELECT id FROM ysw_chats WHERE job_id = ? LIMIT 1').get(id);
     return yswOk(res, {
       job,
       company: companyRow ? yswMapCompany(companyRow) : null,
@@ -333,11 +333,11 @@ async function yswHandleApi(req, res, url) {
     if (industry && industry !== '全部') { where.push('industry = ?'); params.push(industry); }
     if (keyword) { where.push('(name LIKE ? OR industry LIKE ? OR city LIKE ?)'); params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`); }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM companies ${whereSql}`).get(...params).c;
-    const rows = yswDb.prepare(`SELECT * FROM companies ${whereSql} ORDER BY id ASC LIMIT ? OFFSET ?`)
+    const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM ysw_companies ${whereSql}`).get(...params).c;
+    const rows = yswDb.prepare(`SELECT * FROM ysw_companies ${whereSql} ORDER BY id ASC LIMIT ? OFFSET ?`)
       .all(...params, pager.size, pager.offset);
     const list = rows.map(r => {
-      const jobsCount = yswDb.prepare('SELECT COUNT(*) AS c FROM jobs WHERE company_id = ? AND status = 1').get(r.id).c;
+      const jobsCount = yswDb.prepare('SELECT COUNT(*) AS c FROM ysw_jobs WHERE company_id = ? AND status = 1').get(r.id).c;
       return yswMapCompany({ ...r, jobs_count: jobsCount });
     });
     return yswOk(res, { total, page: pager.page, size: pager.size, list });
@@ -345,7 +345,7 @@ async function yswHandleApi(req, res, url) {
 
   if (p === '/api/companies/detail' && method === 'GET') {
     const id = Number(url.searchParams.get('id') || 0);
-    const row = yswDb.prepare('SELECT * FROM companies WHERE id = ?').get(id);
+    const row = yswDb.prepare('SELECT * FROM ysw_companies WHERE id = ?').get(id);
     if (!row) return yswFail(res, 404, '公司不存在', 404);
     const jobs = yswDb.prepare(`${yswJobSelect} WHERE j.company_id = ? AND j.status = 1 ORDER BY j.id ASC`)
       .all(id).map(yswMapJob);
@@ -354,13 +354,13 @@ async function yswHandleApi(req, res, url) {
   }
 
   if (p === '/api/chats/list' && method === 'GET') {
-    const rows = yswDb.prepare('SELECT * FROM chats ORDER BY id ASC').all();
+    const rows = yswDb.prepare('SELECT * FROM ysw_chats ORDER BY id ASC').all();
     return yswOk(res, { total: rows.length, list: rows.map(yswMapChat) });
   }
 
   if (p === '/api/chats/detail' && method === 'GET') {
     const id = Number(url.searchParams.get('id') || 0);
-    const row = yswDb.prepare('SELECT * FROM chats WHERE id = ?').get(id);
+    const row = yswDb.prepare('SELECT * FROM ysw_chats WHERE id = ?').get(id);
     if (!row) return yswFail(res, 404, '会话不存在', 404);
     return yswOk(res, yswMapChat(row));
   }
@@ -387,16 +387,16 @@ async function yswHandleApi(req, res, url) {
     if (p === '/api/admin/stats/overview' && method === 'GET') {
       const count = (sql) => yswDb.prepare(sql).get().c;
       const overview = [
-        { label: '在线职位', value: count('SELECT COUNT(*) AS c FROM jobs WHERE status = 1'), unit: '个', trend: '实时' },
-        { label: '入驻企业', value: count('SELECT COUNT(*) AS c FROM companies'), unit: '家', trend: '实时' },
-        { label: '注册用户', value: count('SELECT COUNT(*) AS c FROM users'), unit: '人', trend: '实时' },
-        { label: '沟通会话', value: count('SELECT COUNT(*) AS c FROM chats'), unit: '条', trend: '实时' }
+        { label: '在线职位', value: count('SELECT COUNT(*) AS c FROM ysw_jobs WHERE status = 1'), unit: '个', trend: '实时' },
+        { label: '入驻企业', value: count('SELECT COUNT(*) AS c FROM ysw_companies'), unit: '家', trend: '实时' },
+        { label: '注册用户', value: count('SELECT COUNT(*) AS c FROM ysw_users'), unit: '人', trend: '实时' },
+        { label: '沟通会话', value: count('SELECT COUNT(*) AS c FROM ysw_chats'), unit: '条', trend: '实时' }
       ];
       const categoryChart = yswDb.prepare(`
-        SELECT category, COUNT(*) AS count FROM jobs WHERE status = 1 GROUP BY category ORDER BY count DESC
+        SELECT category, COUNT(*) AS count FROM ysw_jobs WHERE status = 1 GROUP BY category ORDER BY count DESC
       `).all();
-      const weeklyLine = yswDb.prepare('SELECT day, chat_count AS value FROM daily_stats ORDER BY id ASC').all();
-      const latestResumes = yswDb.prepare('SELECT name, job, time, status FROM resumes ORDER BY id DESC LIMIT 5').all();
+      const weeklyLine = yswDb.prepare('SELECT day, chat_count AS value FROM ysw_daily_stats ORDER BY id ASC').all();
+      const latestResumes = yswDb.prepare('SELECT name, job, time, status FROM ysw_resumes ORDER BY id DESC LIMIT 5').all();
       return yswOk(res, { overview, categoryChart, weeklyLine, latestResumes });
     }
 
@@ -411,7 +411,7 @@ async function yswHandleApi(req, res, url) {
         params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
       }
       const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-      const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM jobs j LEFT JOIN companies c ON c.id = j.company_id ${whereSql}`).get(...params).c;
+      const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM ysw_jobs j LEFT JOIN ysw_companies c ON c.id = j.company_id ${whereSql}`).get(...params).c;
       const rows = yswDb.prepare(`${yswJobSelect} ${whereSql} ORDER BY j.id DESC LIMIT ? OFFSET ?`).all(...params, pager.size, pager.offset);
       return yswOk(res, { total, page: pager.page, size: pager.size, list: rows.map(yswMapJob) });
     }
@@ -420,7 +420,7 @@ async function yswHandleApi(req, res, url) {
       const d = yswJobPayload(await yswReadBody(req), true);
       if (!d.name || !d.salary || !d.city) return yswFail(res, 4008, '职位名称、薪资、城市不能为空');
       const info = yswDb.prepare(`
-        INSERT INTO jobs (name, salary, salary_low, city, area, exp, edu, category, company_id, tags, welfare,
+        INSERT INTO ysw_jobs (name, salary, salary_low, city, area, exp, edu, category, company_id, tags, welfare,
           description, address, hr_name, hr_role, hr_active, status, date, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(d.name, d.salary, d.salary_low, d.city, d.area, d.exp, d.edu, d.category, d.company_id,
@@ -432,16 +432,16 @@ async function yswHandleApi(req, res, url) {
     const jobMatch = p.match(/^\/api\/admin\/jobs\/(\d+)$/);
     if (jobMatch && (method === 'PUT' || method === 'DELETE')) {
       const id = Number(jobMatch[1]);
-      const exists = yswDb.prepare('SELECT id FROM jobs WHERE id = ?').get(id);
+      const exists = yswDb.prepare('SELECT id FROM ysw_jobs WHERE id = ?').get(id);
       if (!exists) return yswFail(res, 404, '职位不存在', 404);
       if (method === 'DELETE') {
-        yswDb.prepare('DELETE FROM jobs WHERE id = ?').run(id);
+        yswDb.prepare('DELETE FROM ysw_jobs WHERE id = ?').run(id);
         return yswOk(res, null, '职位已删除');
       }
       const d = yswJobPayload(await yswReadBody(req), false);
       if (!d.name || !d.salary || !d.city) return yswFail(res, 4008, '职位名称、薪资、城市不能为空');
       yswDb.prepare(`
-        UPDATE jobs SET name = ?, salary = ?, salary_low = ?, city = ?, area = ?, exp = ?, edu = ?,
+        UPDATE ysw_jobs SET name = ?, salary = ?, salary_low = ?, city = ?, area = ?, exp = ?, edu = ?,
           category = ?, company_id = ?, tags = ?, welfare = ?, description = ?, address = ?,
           hr_name = ?, hr_role = ?, hr_active = ?, status = ?, date = ?
         WHERE id = ?
@@ -461,11 +461,11 @@ async function yswHandleApi(req, res, url) {
         params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
       }
       const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-      const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM companies ${whereSql}`).get(...params).c;
-      const rows = yswDb.prepare(`SELECT * FROM companies ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...params, pager.size, pager.offset);
+      const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM ysw_companies ${whereSql}`).get(...params).c;
+      const rows = yswDb.prepare(`SELECT * FROM ysw_companies ${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...params, pager.size, pager.offset);
       const list = rows.map(r => yswMapCompany({
         ...r,
-        jobs_count: yswDb.prepare('SELECT COUNT(*) AS c FROM jobs WHERE company_id = ?').get(r.id).c
+        jobs_count: yswDb.prepare('SELECT COUNT(*) AS c FROM ysw_jobs WHERE company_id = ?').get(r.id).c
       }));
       return yswOk(res, { total, page: pager.page, size: pager.size, list });
     }
@@ -475,7 +475,7 @@ async function yswHandleApi(req, res, url) {
       const name = String(b.name || '').trim();
       if (!name) return yswFail(res, 4009, '公司名称不能为空');
       const info = yswDb.prepare(`
-        INSERT INTO companies (name, logo, industry, scale, stage, city, address, intro, tags, created_at)
+        INSERT INTO ysw_companies (name, logo, industry, scale, stage, city, address, intro, tags, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(name, String(b.logo || 'images/company1.jpg'), String(b.industry || '互联网'),
         String(b.scale || '100-499人'), String(b.stage || '未融资'), String(b.city || '大连'),
@@ -488,18 +488,18 @@ async function yswHandleApi(req, res, url) {
     const companyMatch = p.match(/^\/api\/admin\/companies\/(\d+)$/);
     if (companyMatch && (method === 'PUT' || method === 'DELETE')) {
       const id = Number(companyMatch[1]);
-      if (!yswDb.prepare('SELECT id FROM companies WHERE id = ?').get(id)) {
+      if (!yswDb.prepare('SELECT id FROM ysw_companies WHERE id = ?').get(id)) {
         return yswFail(res, 404, '公司不存在', 404);
       }
       if (method === 'DELETE') {
-        yswDb.prepare('DELETE FROM companies WHERE id = ?').run(id);
+        yswDb.prepare('DELETE FROM ysw_companies WHERE id = ?').run(id);
         return yswOk(res, null, '公司已删除');
       }
       const b = await yswReadBody(req);
       const name = String(b.name || '').trim();
       if (!name) return yswFail(res, 4009, '公司名称不能为空');
       yswDb.prepare(`
-        UPDATE companies SET name = ?, logo = ?, industry = ?, scale = ?, stage = ?, city = ?,
+        UPDATE ysw_companies SET name = ?, logo = ?, industry = ?, scale = ?, stage = ?, city = ?,
           address = ?, intro = ?, tags = ? WHERE id = ?
       `).run(name, String(b.logo || 'images/company1.jpg'), String(b.industry || '互联网'),
         String(b.scale || '100-499人'), String(b.stage || '未融资'), String(b.city || '大连'),
@@ -520,8 +520,8 @@ async function yswHandleApi(req, res, url) {
         params.push(`%${keyword}%`, `%${keyword}%`, `%${keyword}%`);
       }
       const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-      const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM users ${whereSql}`).get(...params).c;
-      const rows = yswDb.prepare(`SELECT * FROM users ${whereSql} ORDER BY id ASC LIMIT ? OFFSET ?`).all(...params, pager.size, pager.offset);
+      const total = yswDb.prepare(`SELECT COUNT(*) AS c FROM ysw_users ${whereSql}`).get(...params).c;
+      const rows = yswDb.prepare(`SELECT * FROM ysw_users ${whereSql} ORDER BY id ASC LIMIT ? OFFSET ?`).all(...params, pager.size, pager.offset);
       return yswOk(res, { total, page: pager.page, size: pager.size, list: rows.map(yswMapUser) });
     }
 
@@ -533,9 +533,9 @@ async function yswHandleApi(req, res, url) {
       if (!/^1[3-9]\d{9}$/.test(phone)) return yswFail(res, 4001, '手机号格式不正确');
       if (!/^.{6,20}$/.test(password)) return yswFail(res, 4002, '密码长度需为 6-20 位');
       if (!nickname) return yswFail(res, 4003, '昵称不能为空');
-      if (yswDb.prepare('SELECT id FROM users WHERE phone = ?').get(phone)) return yswFail(res, 4004, '该手机号已注册');
+      if (yswDb.prepare('SELECT id FROM ysw_users WHERE phone = ?').get(phone)) return yswFail(res, 4004, '该手机号已注册');
       const info = yswDb.prepare(`
-        INSERT INTO users (phone, password, nickname, role, city, job, salary, created_at)
+        INSERT INTO ysw_users (phone, password, nickname, role, city, job, salary, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `).run(phone, yswHashPassword(password), nickname, b.role === 'admin' ? 'admin' : 'user',
         String(b.city || ''), String(b.job || ''), String(b.salary || ''), new Date().toISOString());
@@ -545,11 +545,11 @@ async function yswHandleApi(req, res, url) {
     const userMatch = p.match(/^\/api\/admin\/users\/(\d+)$/);
     if (userMatch && (method === 'PUT' || method === 'DELETE')) {
       const id = Number(userMatch[1]);
-      const target = yswDb.prepare('SELECT * FROM users WHERE id = ?').get(id);
+      const target = yswDb.prepare('SELECT * FROM ysw_users WHERE id = ?').get(id);
       if (!target) return yswFail(res, 404, '用户不存在', 404);
       if (method === 'DELETE') {
         if (id === user.id) return yswFail(res, 4010, '不能删除当前登录账号');
-        yswDb.prepare('DELETE FROM users WHERE id = ?').run(id);
+        yswDb.prepare('DELETE FROM ysw_users WHERE id = ?').run(id);
         return yswOk(res, null, '用户已删除');
       }
       const b = await yswReadBody(req);
@@ -559,11 +559,11 @@ async function yswHandleApi(req, res, url) {
       const password = String(b.password || '');
       if (password && !/^.{6,20}$/.test(password)) return yswFail(res, 4002, '密码长度需为 6-20 位');
       if (password) {
-        yswDb.prepare('UPDATE users SET nickname = ?, role = ?, city = ?, job = ?, salary = ?, password = ? WHERE id = ?')
+        yswDb.prepare('UPDATE ysw_users SET nickname = ?, role = ?, city = ?, job = ?, salary = ?, password = ? WHERE id = ?')
           .run(nickname, role, String(b.city || target.city || ''), String(b.job || target.job || ''),
             String(b.salary || target.salary || ''), yswHashPassword(password), id);
       } else {
-        yswDb.prepare('UPDATE users SET nickname = ?, role = ?, city = ?, job = ?, salary = ? WHERE id = ?')
+        yswDb.prepare('UPDATE ysw_users SET nickname = ?, role = ?, city = ?, job = ?, salary = ? WHERE id = ?')
           .run(nickname, role, String(b.city || target.city || ''), String(b.job || target.job || ''),
             String(b.salary || target.salary || ''), id);
       }
