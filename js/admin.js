@@ -280,9 +280,11 @@ async function yswOpenJobModal(job) {
   const companies = await yswLoadCompanyOptions();
   const data = job || {
     name: '', salary: '', city: '大连', area: '', exp: '1-3年', edu: '本科', category: '技术',
-    companyId: companies[0] ? companies[0].id : 1, desc: '', address: '', status: 1
+    companyId: companies[0] ? companies[0].id : 1, desc: '', address: '', status: 1,
+    tags: [], welfare: [], hr: { name: '王女士', role: 'HR' }
   };
   const statusVal = job ? (job.off ? 0 : 1) : 1;
+  const hr = data.hr || { name: '王女士', role: 'HR' };
   yswAdminModalOpen(`
     <p class="ysw-modal__head">${isAdd ? '新增职位' : '编辑职位'}</p>
     <div class="ysw-modal__body">
@@ -304,6 +306,14 @@ async function yswOpenJobModal(job) {
         <input class="ysw-modal__input" id="ysw_f_exp" maxlength="20" value="${yswEsc(data.exp)}" placeholder="如：3-5年 / 本科"></div>
       <div class="ysw-modal__field"><label class="ysw-modal__label">职位描述</label>
         <textarea class="ysw-modal__input" id="ysw_f_desc" rows="3" placeholder="岗位职责与要求">${yswEsc(data.desc || '')}</textarea></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">技能标签（逗号分隔）</label>
+        <input class="ysw-modal__input" id="ysw_f_tags" maxlength="80" value="${yswEsc((data.tags || []).join(','))}" placeholder="JavaScript,Vue3,小程序"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">福利待遇（逗号分隔）</label>
+        <input class="ysw-modal__input" id="ysw_f_welfare" maxlength="80" value="${yswEsc((data.welfare || []).join(','))}" placeholder="五险一金,年终奖,弹性工作"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">工作地址</label>
+        <input class="ysw-modal__input" id="ysw_f_address" maxlength="60" value="${yswEsc(data.address || '')}" placeholder="大连市高新园区腾飞软件园"></div>
+      <div class="ysw-modal__field"><label class="ysw-modal__label">招聘人（姓名 / 身份）</label>
+        <input class="ysw-modal__input" id="ysw_f_hr" maxlength="30" value="${yswEsc((hr.name || '') + ' ' + (hr.role || 'HR'))}" placeholder="王女士 HR"></div>
       <div class="ysw-modal__field"><label class="ysw-modal__label">状态</label>
         <select class="ysw-modal__input" id="ysw_f_status">
           <option value="1" ${statusVal === 1 ? 'selected' : ''}>在招</option>
@@ -321,6 +331,7 @@ async function yswOpenJobModal(job) {
     const cityRaw = document.getElementById('ysw_f_city').value.trim();
     const [city, area] = cityRaw.split(/\s+/);
     const expRaw = document.getElementById('ysw_f_exp').value.trim();
+    const hrRaw = document.getElementById('ysw_f_hr').value.trim().split(/\s+/);
     if (!name) return yswToast('请填写职位名称');
     if (!salary) return yswToast('请填写薪资范围');
     if (!city) return yswToast('请填写城市');
@@ -330,6 +341,10 @@ async function yswOpenJobModal(job) {
       category: document.getElementById('ysw_f_category').value,
       exp: expRaw || '1-3年', edu: '本科',
       desc: document.getElementById('ysw_f_desc').value.trim(),
+      tags: document.getElementById('ysw_f_tags').value.trim(),
+      welfare: document.getElementById('ysw_f_welfare').value.trim(),
+      address: document.getElementById('ysw_f_address').value.trim(),
+      hrName: hrRaw[0] || '王女士', hrRole: hrRaw.slice(1).join(' ') || 'HR',
       status: Number(document.getElementById('ysw_f_status').value)
     };
     try {
