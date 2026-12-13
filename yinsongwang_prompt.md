@@ -111,3 +111,13 @@ https://spontaneous-valkyrie-4e4229.netlify.app/skill-github-pages-guide 我需�
 （补充确认：沿用现有仓库 ysw0802/yinsongwang；用 GitHub Actions 发布 frontend/ 到 Pages）
 
 ---
+
+## 2026-12-13 21:35 | DeepSeek-V4.1-Flash
+
+**提示词全文：**
+
+https://spontaneous-valkyrie-4e4229.netlify.app/supabase-lesson 我需要把后端像这个网页要求一样上传到这个网址 https://supabase.com/dashboard/org/rqhqarutqkworrizmjsw
+
+（补充确认：授权好了，全部用 ysw_ 完成，不要用 wy_）
+
+---

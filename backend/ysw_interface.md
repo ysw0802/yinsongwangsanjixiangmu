@@ -89,3 +89,18 @@
 | /api/admin/resumes/:id | DELETE | Path: `id` | `{"code":0,"msg":"简历已删除","data":null}`；不存在返回 HTTP 404 | 2026-12-10 |
 
 新增错误码：4015 无效的简历状态；无 Token 返回 HTTP 401，非管理员返回 HTTP 403。
+
+## 9. Supabase 云端 REST（2026-12-13 新增，前端直连）
+
+基础地址：`https://lpgagfskiwuknedcadbn.supabase.co`
+公共请求头：`apikey: <publishable key>` 与 `Authorization: Bearer <publishable key>`（前端只用 publishable/anon key，service_role 不落地前端）
+响应格式：直接返回 JSON 数组（PostgREST 规范），字段为下划线命名，前端在 `common.js` 中映射为驼峰。
+
+| 接口路径 | 方法 | 请求参数（示例） | 响应格式（示例） | 修改时间 |
+| --- | --- | --- | --- | --- |
+| /rest/v1/ysw_jobs | GET | `?select=*&order=id.asc` | `[{"id":1,"name":"高级前端工程师","salary":"25-50K·15薪","salary_low":25,"company_id":1,"tags":["Vue","React","TypeScript"],...}]`（9 条） | 2026-12-13 |
+| /rest/v1/ysw_companies | GET | `?select=*&order=id.asc` | `[{"id":1,"name":"字节跳动","industry":"互联网","scale":"10000人以上","tags":["大厂",...]}]`（8 条） | 2026-12-13 |
+| /rest/v1/ysw_chats | GET | `?select=*&order=id.asc` | `[{"id":1,"job_id":1,"job_name":"高级前端工程师","messages":[{"from":"hr","text":"...","time":"10:24"}]}]`（8 条） | 2026-12-13 |
+
+> 前端数据优先级：Supabase REST → 本地 `/api/*` → `data/*.json` 兜底；三者返回结构经统一映射后一致。
+> 权限：三张表均开启 RLS，仅配置 `select to anon, authenticated using (true)`，匿名请求只能读、不能写。
