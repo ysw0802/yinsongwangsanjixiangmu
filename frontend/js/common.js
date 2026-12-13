@@ -61,6 +61,55 @@ document.addEventListener('DOMContentLoaded', () => {
 const YSW_API_BASE = '/api';
 const YSW_TOKEN_KEY = 'ysw_token';
 
+/* ---------- 2.1 Supabase 云端数据源（静态托管时直接读 REST 接口） ---------- */
+const YSW_SUPABASE_URL = 'https://lpgagfskiwuknedcadbn.supabase.co';
+const YSW_SUPABASE_KEY = 'sb_publishable_t5colEmLpqVYNiISTfkPdw_oHzpwEzN';
+const YSW_SUPABASE_TABLES = { jobs: 'ysw_jobs', companies: 'ysw_companies', chats: 'ysw_chats' };
+
+async function yswSupabaseList(api) {
+  const table = YSW_SUPABASE_TABLES[api];
+  const res = await fetch(`${YSW_SUPABASE_URL}/rest/v1/${table}?select=*&order=id.asc`, {
+    headers: { apikey: YSW_SUPABASE_KEY, Authorization: `Bearer ${YSW_SUPABASE_KEY}` }
+  });
+  if (!res.ok) throw new Error(`Supabase ${table} 请求失败：${res.status}`);
+  return res.json();
+}
+
+/* jsonb 字段经 REST 返回时已是数组，这里只把下划线字段映射成前端使用的驼峰字段 */
+function yswMapSupabaseCompany(row) {
+  return {
+    id: row.id, name: row.name, logo: row.logo, industry: row.industry, scale: row.scale,
+    stage: row.stage, city: row.city, address: row.address, intro: row.intro,
+    tags: row.tags || [], jobsCount: 0
+  };
+}
+
+function yswMapSupabaseJob(row) {
+  return {
+    id: row.id, name: row.name, salary: row.salary, salaryLow: row.salary_low,
+    city: row.city, area: row.area, exp: row.exp, edu: row.edu, category: row.category,
+    companyId: row.company_id, tags: row.tags || [], welfare: row.welfare || [],
+    desc: row.description, address: row.address,
+    hr: { name: row.hr_name, role: row.hr_role, active: row.hr_active },
+    off: !row.status, date: row.date, companyName: '', company: null
+  };
+}
+
+function yswMapSupabaseChat(row) {
+  return {
+    id: row.id, jobId: row.job_id, jobName: row.job_name, salary: row.salary,
+    name: row.name, role: row.role, companyId: row.company_id, companyName: row.company_name,
+    unread: row.unread, time: row.time, lastMsg: row.last_msg,
+    messages: row.messages || [], createdAt: row.created_at
+  };
+}
+
+const YSW_SUPABASE_MAPPERS = {
+  jobs: yswMapSupabaseJob,
+  companies: yswMapSupabaseCompany,
+  chats: yswMapSupabaseChat
+};
+
 function yswGetToken() { return localStorage.getItem(YSW_TOKEN_KEY) || ''; }
 
 /** 保存登录态：token + 用户信息 + 资料缓存 */
@@ -136,6 +185,20 @@ async function yswApiRequest(path, options = {}) {
  * @param {string} api 'jobs' | 'companies' | 'chats'
  */
 async function yswFetch(api) {
+  /* 优先级 1：Supabase 云端 REST（线上静态托管也能取到真实数据） */
+  if (YSW_SUPABASE_TABLES[api]) {
+    try {
+      const rows = await yswSupabaseList(api);
+      if (Array.isArray(rows) && rows.length) {
+        console.log(`[Supabase] ${api} 返回 ${rows.length} 条`);
+        return rows.map(YSW_SUPABASE_MAPPERS[api]);
+      }
+    } catch (e) {
+      console.warn('[Supabase] 不可用，回退本地接口：', e.message);
+    }
+  }
+
+  /* 优先级 2：本地 Express 接口，失败再回退 data/*.json */
   const endpoints = {
     jobs: '/jobs/list?page=1&size=200',
     companies: '/companies/list?page=1&size=200',
