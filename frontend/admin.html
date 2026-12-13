@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!--
+  姓名：尹松旺 | 学号：24001010802 | 时间：2026-12-10 | 大模型：DeepSeek-V4.1-Flash
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="author" content="24001010802 尹松旺">
+  <!-- 24001010802 尹松旺 —— 求职直聘 后台管理页（2026-11-30） -->
+  <title>后台管理 - 求职直聘 | 24001010802 尹松旺</title>
+  <link rel="stylesheet" href="css/yinsongwang.css">
+</head>
+<body>
+  <div class="ysw-app">
+
+    <header class="ysw-navbar">
+      <button class="ysw-navbar__back" type="button" onclick="yswGoBack()" aria-label="返回">
+        <svg class="ysw-icon"><use href="#i-back"></use></svg>
+      </button>
+      <span class="ysw-navbar__title">后台管理</span>
+      <button class="ysw-navbar__action" type="button" id="ysw_admin_logout">退出</button>
+    </header>
+
+    <!-- 后台页内导航 -->
+    <nav class="ysw-admin-nav">
+      <span class="ysw-admin-nav__item ysw-admin-nav__item--active" data-view="dash">数据概览</span>
+      <span class="ysw-admin-nav__item" data-view="jobs">职位管理</span>
+      <span class="ysw-admin-nav__item" data-view="companies">公司管理</span>
+      <span class="ysw-admin-nav__item" data-view="users">用户管理</span>
+      <span class="ysw-admin-nav__item" data-view="resumes">简历管理</span>
+    </nav>
+
+    <!-- 视图一：数据概览 -->
+    <section id="ysw_view_dash">
+      <div class="ysw-admin-hero">
+        <p class="ysw-admin-hero__title">求职直聘运营数据看板</p>
+        <p class="ysw-admin-hero__desc">数据来源：/api/admin/stats/overview（SQLite 实时统计）</p>
+      </div>
+
+      <div class="ysw-stat-cards" id="ysw_stat_cards"></div>
+
+      <section class="ysw-panel" style="padding:0">
+        <div class="ysw-chart">
+          <h2 class="ysw-panel__title">在线职位分类分布</h2>
+          <div id="ysw_chart_bars"></div>
+        </div>
+      </section>
+
+      <section class="ysw-panel" style="padding:0">
+        <div class="ysw-chart">
+          <h2 class="ysw-panel__title">近 7 天沟通量趋势</h2>
+          <svg id="ysw_chart_line" width="100%" height="150" viewBox="0 0 340 150" preserveAspectRatio="none"></svg>
+        </div>
+      </section>
+
+      <section class="ysw-panel" style="padding:0">
+        <div class="ysw-chart">
+          <h2 class="ysw-panel__title">最新收到简历<span style="float:right;font-size:12px;color:var(--ysw-primary);cursor:pointer" onclick="yswGotoResumes()">查看全部 ›</span></h2>
+          <div id="ysw_resume_list"></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- 视图二：实体管理（职位/公司/用户共用一套模板） -->
+    <section id="ysw_view_entity" style="display:none">
+      <div class="ysw-admin-hero" id="ysw_entity_hero">
+        <p class="ysw-admin-hero__title" id="ysw_entity_title">数据管理</p>
+        <p class="ysw-admin-hero__desc" id="ysw_entity_desc">支持搜索、分页、新增、编辑与删除</p>
+      </div>
+
+      <div class="ysw-admin-toolbar">
+        <label class="ysw-admin-search">
+          <svg class="ysw-icon"><use href="#i-search"></use></svg>
+          <input type="search" id="ysw_entity_search" placeholder="输入关键词搜索">
+        </label>
+        <button class="ysw-admin-add" id="ysw_entity_add" type="button" style="margin:0">
+          <svg class="ysw-icon"><use href="#i-plus"></use></svg>
+          <span id="ysw_entity_add_text">新增</span>
+        </button>
+      </div>
+
+      <div class="ysw-admin-table">
+        <div class="ysw-admin-table__head" id="ysw_entity_head"></div>
+        <div id="ysw_entity_rows"></div>
+      </div>
+      <div class="ysw-pager" id="ysw_entity_pager"></div>
+    </section>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

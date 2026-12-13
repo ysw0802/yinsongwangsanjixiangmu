@@ -13,15 +13,14 @@
 - 后端依赖安装：预先将 npm 源切换为国内镜像：
   npm config set registry https://registry.npmmirror.com
 - 后端依赖安装： npm i 包名
-- 数据库：MySQL（用户名 root、密码：123456）
-- 数据库凭据写入 backend/.env（变量名：DB_USER、DB_PASSWORD、DB_HOST、DB_NAME），
-  不得出现在代码或 AGENTS.md 中；.env 同时加入 .gitignore
+- 数据库：MySQL（用户名、密码等凭据统一写入 backend/.env，变量名：DB_USER、DB_PASSWORD、DB_HOST、DB_NAME；
+  .env 同时加入 .gitignore，凭据不得出现在代码或本文件中）
 - 根据后端的要求自行建立和修改数据库表，每张表建立后，插入至少 8 条有真实业务意义的测试数据
 
 ## 命名与注释
 
 - CSS 类名、JS 变量名、JS 函数名、数据库表名（及字段相关命名）
-  一律以 wy_ 开头
+  一律以 ysw_ 开头
 - 每个文件头部包含注释块：
   姓名：尹松旺 | 学号：24001010802 |
   时间：2026-12-10 | 大模型：DeepSeek-V4.1-Flash
@@ -43,4 +42,5 @@
 
 - 服务器返回的数据和错误信息输出到浏览器控制台（console.log / console.error）；
 - 新建 HTML 页面后，在 frontend/index.html 中追加超链接入口；
-- 文件名包含 detail 的页面除
+- 文件名包含 detail 的页面（如 job.html、company-detail.html、chat-detail.html）
+  除从列表页跳转进入外，不在首页导航中单独添加入口。

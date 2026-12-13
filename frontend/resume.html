@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<!--
+  姓名：尹松旺 | 学号：24001010802 | 时间：2026-12-10 | 大模型：DeepSeek-V4.1-Flash
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="author" content="24001010802 尹松旺">
+  <title>简历编辑 - 求职直聘 | 24001010802 尹松旺</title>
+  <link rel="stylesheet" href="css/yinsongwang.css">
+</head>
+<body>
+  <div class="ysw-app">
+
+    <!-- 顶部导航 -->
+    <header class="ysw-navbar">
+      <button class="ysw-navbar__back" type="button" onclick="yswGoBack()" aria-label="返回">
+        <svg class="ysw-icon"><use href="#i-back"></use></svg>
+      </button>
+      <span class="ysw-navbar__title">简历编辑</span>
+    </header>
+
+    <!-- 基本信息 -->
+    <section class="ysw-section">
+      <div class="ysw-section__head">
+        <h2 class="ysw-section__title">基本信息</h2>
+        <span class="ysw-section__more" id="ysw_resume_status">未保存</span>
+      </div>
+      <div class="ysw-form">
+        <span>姓名</span>
+        <input id="ysw_r_name" type="text" maxlength="20" placeholder="请输入真实姓名">
+      </div>
+      <div class="ysw-form">
+        <span>求职意向</span>
+        <input id="ysw_r_job" type="text" maxlength="30" placeholder="如：前端开发工程师">
+      </div>
+      <div class="ysw-form">
+        <span>手机号</span>
+        <input id="ysw_r_phone" type="tel" maxlength="11" placeholder="13800000000">
+      </div>
+      <div class="ysw-form">
+        <span>邮箱</span>
+        <input id="ysw_r_email" type="email" maxlength="60" placeholder="name@example.com">
+      </div>
+    </section>
+
+    <!-- 教育经历 -->
+    <section class="ysw-section">
+      <div class="ysw-section__head">
+        <h2 class="ysw-section__title">教育经历</h2>
+      </div>
+      <textarea class="ysw-resume-textarea" id="ysw_r_edu" rows="4"
+        placeholder="例：2021.09 - 2025.06  某某大学  计算机科学与技术  本科"></textarea>
+    </section>
+
+    <!-- 工作与项目经历 -->
+    <section class="ysw-section">
+      <div class="ysw-section__head">
+        <h2 class="ysw-section__title">工作与项目经历</h2>
+      </div>
+      <textarea class="ysw-resume-textarea" id="ysw_r_exp" rows="5"
+        placeholder="例：2025.07 - 至今  某某科技  前端开发&#10;负责招聘网站前端开发，首屏耗时降低 38%"></textarea>
+    </section>
+
+    <!-- 技能标签 -->
+    <section class="ysw-section">
+      <div class="ysw-section__head">
+        <h2 class="ysw-section__title">技能标签</h2>
+      </div>
+      <div class="ysw-form">
+        <span>技能</span>
+        <input id="ysw_r_skills" type="text" maxlength="200" placeholder="多个技能用逗号分隔，如 Vue,React,TypeScript">
+      </div>
+      <div class="ysw-resume-tags" id="ysw_r_skill_tags"></div>
+    </section>
+
+    <!-- 自我评价 -->
+    <section class="ysw-section">
+      <div class="ysw-section__head">
+        <h2 class="ysw-section__title">自我评价</h2>
+      </div>
+      <textarea class="ysw-resume-textarea" id="ysw_r_summary" rows="4"
+        placeholder="用 3-5 句话概括你的优势与项目成果"></textarea>
+    </section>
+
+    <!-- 底部操作 -->
+    <div class="ysw-resume-actions">
+      <button class="ysw-resume-btn ysw-resume-btn--ghost" type="button" id="ysw_preview_btn">预览</button>
+      <button class="ysw-resume-btn ysw-resume-btn--primary" type="button" id="ysw_save_btn">保存简历</button>
+    </div>
+
+    <!-- 返回顶部 -->
+    <button class="ysw-backtop" id="ysw_backtop" type="button" aria-label="返回顶部">
+      <svg class="ysw-icon"><use href="#i-top"></use></svg>
+    </button>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/resume.js"></script>
+</body>
+</html>

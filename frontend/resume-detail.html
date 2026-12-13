@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<!--
+  姓名：尹松旺 | 学号：24001010802 | 时间：2026-12-10 | 大模型：DeepSeek-V4.1-Flash
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="author" content="24001010802 尹松旺">
+  <title>简历预览 - 求职直聘 | 24001010802 尹松旺</title>
+  <link rel="stylesheet" href="css/yinsongwang.css">
+</head>
+<body>
+  <div class="ysw-app">
+
+    <!-- 顶部导航 -->
+    <header class="ysw-navbar">
+      <button class="ysw-navbar__back" type="button" onclick="yswGoBack()" aria-label="返回">
+        <svg class="ysw-icon"><use href="#i-back"></use></svg>
+      </button>
+      <span class="ysw-navbar__title">简历预览</span>
+    </header>
+
+    <!-- 简历内容 -->
+    <div class="ysw-resume-preview" id="ysw_resume_view">
+      <div class="ysw-loading"><span class="ysw-spinner"></span><span>正在加载简历...</span></div>
+    </div>
+
+    <!-- 底部操作 -->
+    <div class="ysw-resume-actions" id="ysw_preview_actions" style="display:none">
+      <button class="ysw-resume-btn ysw-resume-btn--ghost" type="button" id="ysw_edit_btn">去编辑</button>
+      <button class="ysw-resume-btn ysw-resume-btn--primary" type="button" id="ysw_print_btn">打印 / 保存 PDF</button>
+    </div>
+
+    <!-- 返回顶部 -->
+    <button class="ysw-backtop" id="ysw_backtop" type="button" aria-label="返回顶部">
+      <svg class="ysw-icon"><use href="#i-top"></use></svg>
+    </button>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/resume-detail.js"></script>
+</body>
+</html>

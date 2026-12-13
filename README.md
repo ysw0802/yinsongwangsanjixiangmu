@@ -2,15 +2,15 @@
 
 > 高级网页设计I · 三级项目
 > 作者：24001010802 尹松旺
-> 时间：2026-11-30
+> 时间：2026-12-10
 
 ## 一、项目概况
 
-本项目在四级项目「BOSS直聘移动端仿制」的基础上，按三级项目实验指导书要求升级为**前后端分离的完整网站**：前台 13 个页面 + 后台管理，主数据由 SQLite 数据库经 RESTful 接口提供，支持登录注册、Token 鉴权、三实体 CRUD、分页搜索、数据看板与 AI 求职助手。
+本项目在四级项目「BOSS直聘移动端仿制」的基础上，按三级项目实验指导书要求升级为**前后端分离的完整网站**：前台 13 个页面 + 后台管理，主数据由 MySQL 数据库经 RESTful 接口提供，支持登录注册、Token 鉴权、三实体 CRUD、分页搜索、数据看板与 AI 求职助手。
 
 - 选题：招聘求职类移动端网站（参考 BOSS直聘 App，原创布局与配色）
 - 端：移动端（不要求响应式，桌面端以手机壳形式居中展示）
-- 后端路径：**路径 A（Node.js + SQLite 真实数据库）**
+- 后端路径：**路径 A（Node.js + Express + MySQL 真实数据库）**
 - 原型/参考：`report-assets/reference/` 保留参考截图，`report-assets/implementation/` 与 `report-assets/ui/` 保留实现截图；首页高精度还原参考站的导航、轮播与职位卡片结构
 
 ## 二、技术架构
@@ -20,8 +20,8 @@
 | 结构 | HTML5（语义化标签、viewport、页头/主体/页脚完整） |
 | 样式 | CSS3（Flex / Grid、变量、transition、animation、渐变） |
 | 行为 | 原生 JavaScript（ES6+、fetch、async/await、Canvas、localStorage） |
-| 后端 | Node.js 内置 `http` + `node:sqlite`（零第三方依赖） |
-| 数据库 | SQLite（`backend/app.db`，首次启动自动建表并导入测试数据） |
+| 后端 | Node.js + Express（RESTful + MVC，端口 8802，cors 开放跨域） |
+| 数据库 | MySQL（`recruit_db`，首次启动自动建库建表并导入测试数据） |
 | 鉴权 | scrypt 加盐密码哈希 + 随机会话 Token（服务端存储、7 天有效） |
 | 图表 | 手写 SVG 折线图 + CSS 柱状图，数据来自统计接口 |
 | AI | 服务端代理大模型（OpenAI 兼容协议），未配置密钥时返回本地演示内容 |
@@ -60,7 +60,7 @@
 ### 3. 数据与接口
 - 前台接口 ≥8 个：职位列表 / 详情 / 搜索、公司列表 / 详情、会话列表 / 详情、AI 对话
 - 后台接口 ≥12 个：登录注册、资料、统计看板、三实体增删改查
-- 统一响应：`{ "code": 0, "message": "ok", "data": ... }`
+- 统一响应：`{ "code": 0, "msg": "ok", "data": ... }`
 - 详情页均通过 `URLSearchParams` 取 `id` 后调用详情接口
 
 ### 4. 登录与安全
@@ -77,39 +77,46 @@
 ## 五、目录结构
 
 ```
-├── index.html / company.html / job.html / company-detail.html
-├── search.html / login.html / register.html / my.html / settings.html
-├── chat.html / chat-detail.html / ai.html / about.html / admin.html
-├── css/yinsongwang.css
-├── js/                 # common.js + 各页面脚本
-├── data/*.json         # 离线兜底数据
-├── images/             # 本地图片
-├── backend/            # Node + SQLite 后端
-├── 24001010802-ysw-interface.md   # 接口文档
-├── 24001010802-ysw-database.md    # 数据库文档
-├── 24001010802-ysw.sql            # 数据库导出
-├── 24001010802-ysw-prompt.md      # AI 提示词记录
-├── agents.md
+├── frontend/                  # 前端静态资源（express.static 托管）
+│   ├── *.html                 # 14 个页面（13 前台 + admin.html）
+│   ├── css/yinsongwang.css    # 唯一样式文件
+│   ├── js/                    # common.js + 各页面脚本
+│   ├── fonts/                 # iconfont 图标文件（如有）
+│   ├── images/                # 本地图片
+│   └── data/*.json            # 离线兜底数据
+├── backend/                   # Express + MVC
+│   ├── app.mjs                # 入口（端口 8802）
+│   ├── config/                # db.mjs（MySQL 连接池）、security.mjs
+│   ├── models/                # 数据访问层
+│   ├── controllers/           # 控制器层
+│   ├── routes/                # 路由层（统一 /api 前缀）
+│   ├── .env                   # 数据库凭据（不入库）
+│   ├── ysw_interface.md       # 接口记录
+│   └── ysw_database.md        # 建库建表与测试数据 SQL
+├── AGENTS.md                  # 项目规则
+├── yinsongwang_prompt.md      # AI 提示词记录
 └── README.md
 ```
 
 ## 六、本地运行
 
-环境要求：Node.js **22.5+**（使用内置 `node:sqlite`，无需安装任何依赖）。
+环境要求：Node.js 18+、MySQL 8.x（默认 127.0.0.1:3306）。依赖：express / cors / dotenv / mysql2。
 
 ```bash
-# 1. 启动服务（自动建库 + 导入测试数据）
+# 1. 安装依赖（npm 源已切换为 https://registry.npmmirror.com）
+npm install
+
+# 2. 配置数据库凭据：编辑 backend/.env
+#    DB_USER=root
+#    DB_PASSWORD=你的MySQL密码
+#    DB_HOST=127.0.0.1
+#    DB_NAME=recruit_db
+
+# 3. 启动服务（首次启动自动建库、建表并导入测试数据）
 npm start
 
-# 2. 浏览器访问
-http://localhost:3000
-```
-
-可选命令：
-
-```bash
-npm run db:reset    # 删除并重建数据库
-npm run db:export   # 导出 24001010802-ysw.sql
+# 4. 浏览器访问
+http://localhost:8802
 ```
 
 ### 测试账号
@@ -123,9 +130,9 @@ npm run db:export   # 导出 24001010802-ysw.sql
 
 ```powershell
 # PowerShell
-$env:YSW_LLM_API_KEY="你的密钥"
-$env:YSW_LLM_BASE="https://api.deepseek.com"
-$env:YSW_LLM_MODEL="deepseek-chat"
+$env:LLM_API_KEY="你的密钥"
+$env:LLM_BASE="https://api.deepseek.com"
+$env:LLM_MODEL="deepseek-chat"
 npm start
 ```
 
@@ -133,9 +140,8 @@ npm start
 
 ## 七、接口与数据库
 
-- 接口清单与请求/响应示例：[24001010802-ysw-interface.md](24001010802-ysw-interface.md)
-- 建表说明与测试数据：[24001010802-ysw-database.md](24001010802-ysw-database.md)
-- 数据库导出：[24001010802-ysw.sql](24001010802-ysw.sql)
+- 接口清单与请求/响应示例：[backend/ysw_interface.md](backend/ysw_interface.md)
+- 建表说明与测试数据：[backend/ysw_database.md](backend/ysw_database.md)
 
 ## 八、Git 与发布
 

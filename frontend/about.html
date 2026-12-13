@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!--
+  姓名：尹松旺 | 学号：24001010802 | 时间：2026-12-10 | 大模型：DeepSeek-V4.1-Flash
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="author" content="24001010802 尹松旺">
+  <!-- 24001010802 尹松旺 —— 求职直聘 关于与帮助页（2026-11-30） -->
+  <title>关于与帮助 - 求职直聘 | 24001010802 尹松旺</title>
+  <link rel="stylesheet" href="css/yinsongwang.css">
+</head>
+<body>
+  <div class="ysw-app">
+
+    <header class="ysw-navbar">
+      <button class="ysw-navbar__back" type="button" onclick="yswGoBack()" aria-label="返回">
+        <svg class="ysw-icon"><use href="#i-back"></use></svg>
+      </button>
+      <span class="ysw-navbar__title">关于与帮助</span>
+    </header>
+
+    <section class="ysw-about-hero">
+      <img class="ysw-about-hero__logo" src="images/logo.jpg" alt="求职直聘logo">
+      <p class="ysw-about-hero__name">求职直聘</p>
+      <p class="ysw-about-hero__ver">Version 1.0.0 · 高级网页设计I 三级项目</p>
+      <p class="ysw-about-hero__desc">一个面向求职者的移动端招聘网站，包含职位浏览、公司浏览、搜索、即时沟通、个人中心与 AI 求职助手。</p>
+    </section>
+
+    <section class="ysw-panel">
+      <h2 class="ysw-panel__title">项目信息</h2>
+      <div class="ysw-about-row"><span>作者</span><span>24001010802 尹松旺</span></div>
+      <div class="ysw-about-row"><span>课程</span><span>高级网页设计I · 三级项目</span></div>
+      <div class="ysw-about-row"><span>技术栈</span><span>HTML5 + CSS3 + 原生 JavaScript（ES6+）</span></div>
+      <div class="ysw-about-row"><span>后端</span><span>Node.js + SQLite（RESTful 接口）</span></div>
+      <div class="ysw-about-row"><span>运行方式</span><span>npm start 后访问 localhost:3000</span></div>
+    </section>
+
+    <section class="ysw-panel">
+      <h2 class="ysw-panel__title">功能导航</h2>
+      <div class="ysw-about-grid">
+        <a href="index.html"><svg class="ysw-icon"><use href="#i-job"></use></svg><span>职位首页</span></a>
+        <a href="company.html"><svg class="ysw-icon"><use href="#i-company"></use></svg><span>公司广场</span></a>
+        <a href="search.html"><svg class="ysw-icon"><use href="#i-search"></use></svg><span>职位搜索</span></a>
+        <a href="chat.html"><svg class="ysw-icon"><use href="#i-chat"></use></svg><span>消息沟通</span></a>
+        <a href="my.html"><svg class="ysw-icon"><use href="#i-user"></use></svg><span>个人中心</span></a>
+        <a href="ai.html"><svg class="ysw-icon"><use href="#i-rocket"></use></svg><span>AI 助手</span></a>
+        <a href="settings.html"><svg class="ysw-icon"><use href="#i-setting"></use></svg><span>个人设置</span></a>
+      </div>
+    </section>
+
+    <section class="ysw-panel">
+      <h2 class="ysw-panel__title">常见问题</h2>
+      <div class="ysw-about-faq">
+        <p class="ysw-about-faq__q">1. 如何登录？</p>
+        <p class="ysw-about-faq__a">使用已注册手机号与密码登录，首次使用可先注册；演示账号见登录页底部。</p>
+        <p class="ysw-about-faq__q">2. 为什么 AI 助手显示“演示”？</p>
+        <p class="ysw-about-faq__a">服务端未配置大模型密钥时返回本地演示内容；配置 YSW_LLM_API_KEY 后自动切换为在线回答。</p>
+        <p class="ysw-about-faq__q">3. 后台数据保存在哪里？</p>
+        <p class="ysw-about-faq__a">职位、公司、用户等数据保存在 backend/app.db（SQLite），首次启动自动导入测试数据。</p>
+      </div>
+    </section>
+
+    <p class="ysw-about-footer">© 2026 求职直聘 · 24001010802 尹松旺 · 仅用于课程学习</p>
+
+    <nav id="ysw_tabbar"></nav>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => yswRenderTabbar('my'));
+  </script>
+</body>
+</html>

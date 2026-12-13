@@ -1,15 +1,19 @@
 {
   "name": "zhipin-mobile",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "求职直聘 —— 移动端招聘网站（HTML5 + CSS3 + 原生 JS + Node/SQLite）| 24001010802 尹松旺",
+  "type": "module",
+  "description": "求职直聘 —— 移动端招聘网站（原生 HTML5/CSS3/JS + Express + MySQL）| 24001010802 尹松旺",
   "author": "24001010802 尹松旺",
   "license": "UNLICENSED",
-  "type": "commonjs",
   "scripts": {
-    "start": "node backend/server.mjs",
-    "dev": "node backend/server.mjs",
-    "db:reset": "node backend/reset-db.mjs",
-    "db:export": "node backend/export-sql.mjs"
+    "start": "node backend/app.mjs",
+    "dev": "node backend/app.mjs"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "mysql2": "^3.11.5"
   }
 }
