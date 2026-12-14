@@ -18,6 +18,7 @@ async function yswIssueToken(user) {
   return token;
 }
 
+// 注册：body.phone/password/nickname；手机号格式 4001、密码长度 4002、昵称 4003、重复注册 4004；成功返回 token + user
 export async function yswRegister(req, res) {
   const phone = String(req.body.phone || '').trim();
   const password = String(req.body.password || '');
@@ -35,6 +36,7 @@ export async function yswRegister(req, res) {
   return yswOk(res, { token: await yswIssueToken(user), user: yswMapUser(user) }, '注册成功');
 }
 
+// 登录：body.phone/password 校验并签发 7 天 token；账号或密码错误 4005，expectRole=admin 但非管理员 4014（403）
 export async function yswLogin(req, res) {
   const phone = String(req.body.phone || '').trim();
   const password = String(req.body.password || '');
@@ -49,18 +51,21 @@ export async function yswLogin(req, res) {
   return yswOk(res, { token: await yswIssueToken(user), user: yswMapUser(user) }, '登录成功');
 }
 
+// 退出登录：读取 Authorization: Bearer xxx 并删除该 token 记录，始终返回成功
 export async function yswLogout(req, res) {
   const header = req.headers.authorization || '';
   if (header.startsWith('Bearer ')) await yswDeleteToken(header.slice(7));
   return yswOk(res, null, '已退出登录');
 }
 
+// 当前登录用户资料：依赖请求头 token，未登录或过期返回 401；成功返回脱敏 user
 export async function yswGetProfile(req, res) {
   const user = await yswGetSession(req);
   if (!user) return yswFail(res, 401, '未登录', 401);
   return yswOk(res, yswMapUser(user));
 }
 
+// 更新资料：body.nickname/city/job/salary 未传则保留原值；未登录 401、昵称为空 4006；成功返回最新 user
 export async function yswUpdateProfile(req, res) {
   const user = await yswGetSession(req);
   if (!user) return yswFail(res, 401, '未登录', 401);

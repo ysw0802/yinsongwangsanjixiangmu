@@ -5,6 +5,7 @@
    ============================================================ */
 import { yswPool } from '../config/db.mjs';
 
+// 查某用户最新一条简历（一人一份，取 id 最大）
 export async function yswFindResumeByUser(userId) {
   const [rows] = await yswPool.query(
     'SELECT * FROM ysw_resumes WHERE user_id = ? ORDER BY id DESC LIMIT 1',
@@ -13,6 +14,7 @@ export async function yswFindResumeByUser(userId) {
   return rows[0] || null;
 }
 
+// 新建简历：初始状态固定「待查看」，返回自增 id
 export async function yswInsertResume(userId, d) {
   const [res] = await yswPool.query(
     `INSERT INTO ysw_resumes (name, job, time, status, created_at, user_id, phone, email,
@@ -24,6 +26,7 @@ export async function yswInsertResume(userId, d) {
   return res.insertId;
 }
 
+// 更新简历内容，刷新 time 与 updated_at
 export async function yswUpdateResume(id, d) {
   await yswPool.query(
     `UPDATE ysw_resumes SET name = ?, job = ?, time = '刚刚', phone = ?, email = ?,
@@ -33,6 +36,7 @@ export async function yswUpdateResume(id, d) {
 }
 
 /* ---------- 后台简历管理 ---------- */
+// 后台简历分页：keyword 匹配姓名/职位/手机/邮箱 + COUNT 总数 + LIMIT/OFFSET
 export async function yswAdminQueryResumes({ page, size, keyword }) {
   const offset = (page - 1) * size;
   const kw = `%${keyword}%`;
@@ -46,15 +50,18 @@ export async function yswAdminQueryResumes({ page, size, keyword }) {
   return { total: cnt.total, list: rows };
 }
 
+// 按 id 查简历详情
 export async function yswFindResumeById(id) {
   const [rows] = await yswPool.query('SELECT * FROM ysw_resumes WHERE id = ?', [id]);
   return rows[0] || null;
 }
 
+// 后台删除简历
 export async function yswAdminDeleteResume(id) {
   await yswPool.query('DELETE FROM ysw_resumes WHERE id = ?', [id]);
 }
 
+// 后台更新简历状态（待查看/已查看/已邀约/不合适）
 export async function yswAdminUpdateResumeStatus(id, status, updatedAt) {
   await yswPool.query('UPDATE ysw_resumes SET status = ?, updated_at = ? WHERE id = ?', [status, updatedAt, id]);
 }

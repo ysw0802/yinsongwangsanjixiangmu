@@ -9,6 +9,7 @@ import {
 import { yswFindJobsByCompany } from '../models/job.model.mjs';
 import { yswOk, yswFail, yswMapCompany, yswMapJob, yswPager } from './common.mjs';
 
+// 公司列表：query.page/size/industry/keyword 分页，逐家公司统计在招职位数；返回 total + 列表
 export async function yswCompanyList(req, res) {
   const pager = yswPager(req.query);
   const result = await yswListCompanies({
@@ -24,6 +25,7 @@ export async function yswCompanyList(req, res) {
   return yswOk(res, { total: result.total, page: pager.page, size: pager.size, list });
 }
 
+// 公司详情：query.id 查公司及其在招职位；查不到返回 404
 export async function yswCompanyDetail(req, res) {
   const id = Number(req.query.id || 0);
   const row = await yswFindCompanyById(id);

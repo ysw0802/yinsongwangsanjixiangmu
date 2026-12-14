@@ -49,6 +49,7 @@ async function yswCallLlm(message, scene) {
   return { mode: 'live', reply, model };
 }
 
+// AI 对话：body.message 必填（为空 4007）、body.scene 选 resume/chat；调用失败时降级为本地演示回复
 export async function yswAiChat(req, res) {
   const message = String(req.body.message || '').trim();
   if (!message) return yswFail(res, 4007, '请输入问题内容');
