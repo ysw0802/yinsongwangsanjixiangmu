@@ -164,7 +164,55 @@ async function yswLoadDashboard() {
     yswRenderLineChart(stats.weeklyLine);
     yswRenderResumes(stats.latestResumes);
   } catch (err) {
-    if (err.code !== 401) yswToast(err.message || '统计数据加载失败');
+    if (err.code === 401) return;
+    /* 降级：静态托管（GitHub Pages）没有后端接口，改用 Supabase 云端表生成只读统计 */
+    const cloud = await yswCloudStats();
+    if (cloud) {
+      yswRenderStatCards(cloud.overview);
+      yswRenderBarChart(cloud.categoryChart);
+      yswRenderLineChart([]);
+      yswRenderResumes([]);
+      yswToast('本地后端未连接，已切换为云端只读统计');
+      return;
+    }
+    yswToast(err.message || '统计数据加载失败');
+  }
+}
+
+/* 从 Supabase REST 读取三张云表，拼出与后端 /admin/stats/overview 相同的结构 */
+async function yswCloudStats() {
+  try {
+    const query = (table) => fetch(`${YSW_SUPABASE_URL}/rest/v1/${table}?select=*&order=id.asc`, {
+      headers: { apikey: YSW_SUPABASE_KEY, Authorization: `Bearer ${YSW_SUPABASE_KEY}` }
+    }).then((res) => {
+      if (!res.ok) throw new Error(`云端 ${table} 不可用`);
+      return res.json();
+    });
+
+    const [jobs, companies, chats] = await Promise.all([
+      query('ysw_jobs'), query('ysw_companies'), query('ysw_chats')
+    ]);
+    const onlineJobs = jobs.filter((job) => Number(job.status) === 1);
+    const categories = {};
+    onlineJobs.forEach((job) => {
+      const key = job.category || '其他';
+      categories[key] = (categories[key] || 0) + 1;
+    });
+
+    return {
+      overview: [
+        { label: '在线职位', value: onlineJobs.length, unit: '个', trend: '云端' },
+        { label: '入驻企业', value: companies.length, unit: '家', trend: '云端' },
+        { label: '沟通会话', value: chats.length, unit: '条', trend: '云端' },
+        { label: '岗位分类', value: Object.keys(categories).length, unit: '类', trend: '云端' }
+      ],
+      categoryChart: Object.keys(categories)
+        .map((key) => ({ category: key, count: categories[key] }))
+        .sort((a, b) => b.count - a.count)
+    };
+  } catch (err) {
+    console.warn('[admin] 云端降级统计失败：', err.message);
+    return null;
   }
 }
 
