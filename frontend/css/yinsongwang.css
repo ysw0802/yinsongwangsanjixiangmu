@@ -1942,7 +1942,11 @@ button { cursor: pointer; }
 }
 
 /* 概览区 */
-.ysw-admin-body .ysw-admin-hero { padding: 0 0 14px; }
+.ysw-admin-body .ysw-admin-hero {
+  padding: 0 0 14px;
+  background: none;
+  color: inherit;
+}
 .ysw-admin-body .ysw-admin-hero__title { font-size: 15px; font-weight: 600; color: var(--ysw-text-sub); }
 .ysw-admin-body .ysw-admin-hero__desc {
   margin-top: 3px;

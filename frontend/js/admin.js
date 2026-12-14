@@ -8,6 +8,7 @@
 
 const yswAdminState = { view: 'dash', entity: 'jobs', page: 1, size: 5, keyword: '', total: 0, list: [] };
 let yswCompaniesCache = [];
+let yswAdminCloudMode = false; /* 接口不可用、已切换为 Supabase 云端只读时为 true */
 
 const YSW_ENTITY_META = {
   jobs: {
@@ -244,9 +245,60 @@ async function yswLoadEntity() {
     yswRenderEntityRows();
     yswRenderPager();
   } catch (err) {
-    if (err.code !== 401) {
-      rows.innerHTML = `<div class="ysw-empty">${yswEsc(err.message || '数据加载失败')}</div>`;
+    if (err.code === 401) return;
+    /* 降级：静态托管没有后台接口时，职位/公司改读 Supabase 云端表（只读） */
+    const cloud = await yswCloudEntity(entity, page, size, keyword);
+    if (cloud) {
+      yswAdminCloudMode = true;
+      yswAdminState.total = cloud.total;
+      yswAdminState.list = cloud.list;
+      yswRenderEntityHead();
+      if (cloud.note) {
+        rows.innerHTML = `<div class="ysw-empty">${yswEsc(cloud.note)}</div>`;
+        document.getElementById('ysw_entity_pager').innerHTML = '';
+        return;
+      }
+      yswRenderEntityRows();
+      yswRenderPager();
+      return;
     }
+    rows.innerHTML = `<div class="ysw-empty">${yswEsc(err.message || '数据加载失败')}</div>`;
+  }
+}
+
+/* 云端列表降级：职位 / 企业可读，用户 / 简历含隐私数据不开放 */
+async function yswCloudEntity(entity, page, size, keyword) {
+  const cloudTables = { jobs: 'ysw_jobs', companies: 'ysw_companies' };
+  if (!cloudTables[entity]) {
+    return {
+      total: 0,
+      list: [],
+      note: entity === 'users'
+        ? '用户数据含手机号与密码哈希，仅存于本地 MySQL；线上为只读演示'
+        : '简历数据含个人隐私信息，仅存于本地 MySQL；线上为只读演示'
+    };
+  }
+
+  try {
+    const res = await fetch(`${YSW_SUPABASE_URL}/rest/v1/${cloudTables[entity]}?select=*&order=id.asc`, {
+      headers: { apikey: YSW_SUPABASE_KEY, Authorization: `Bearer ${YSW_SUPABASE_KEY}` }
+    });
+    if (!res.ok) throw new Error(`云端 ${cloudTables[entity]} 不可用`);
+    const raw = await res.json();
+
+    let list = raw.map((row) => (entity === 'jobs'
+      ? { id: row.id, name: row.name, salary: row.salary, city: row.city, category: row.category, off: Number(row.status) !== 1 }
+      : { id: row.id, name: row.name, industry: row.industry, city: row.city }));
+
+    const kw = (keyword || '').toLowerCase();
+    if (kw) list = list.filter((item) => Object.values(item).join(' ').toLowerCase().includes(kw));
+
+    const total = list.length;
+    const start = (page - 1) * size;
+    return { total, list: list.slice(start, start + size) };
+  } catch (err) {
+    console.warn('[admin] 云端列表降级失败：', err.message);
+    return null;
   }
 }
 
@@ -610,6 +662,7 @@ function yswInitEntityEvents() {
 
   document.getElementById('ysw_entity_add').addEventListener('click', () => {
     const entity = yswAdminState.entity;
+    if (yswAdminCloudMode) return yswToast('线上为云端只读模式，增删改请本地启动后端后操作');
     if (entity === 'resumes') return yswToast('简历由求职者提交，不支持后台新增');
     if (entity === 'jobs') yswOpenJobModal(null);
     else if (entity === 'companies') yswOpenCompanyModal(null);
@@ -619,6 +672,7 @@ function yswInitEntityEvents() {
   document.getElementById('ysw_entity_rows').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
+    if (yswAdminCloudMode) return yswToast('线上为云端只读模式，增删改请本地启动后端后操作');
     const item = yswAdminState.list.find(x => String(x.id) === btn.dataset.id);
     if (!item) return;
     if (btn.dataset.act === 'del') yswOpenDeleteModal(yswAdminState.entity, item);
