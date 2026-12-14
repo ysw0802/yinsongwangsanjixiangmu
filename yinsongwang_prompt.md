@@ -121,3 +121,13 @@ https://spontaneous-valkyrie-4e4229.netlify.app/supabase-lesson 我需要把后�
 （补充确认：授权好了，全部用 ysw_ 完成，不要用 wy_）
 
 ---
+
+## 2026-12-14 10:20 | DeepSeek-V4.1-Flash
+
+**提示词全文：**
+
+把后端改成网页版，不要仿手机版
+
+（补充确认：范围＝只改后台管理页 admin.html，改成桌面宽屏；求职者端 15 个页面保持手机版）
+
+---

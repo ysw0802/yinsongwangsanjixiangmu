@@ -1801,3 +1801,342 @@ button { cursor: pointer; }
     padding: 8px 0;
   }
 }
+
+/* ============================================================
+   PC 网页版后台管理（admin.html 专用，不再使用手机壳布局）
+   时间：2026-12-14 | 大模型：DeepSeek-V4.1-Flash
+   ============================================================ */
+.ysw-admin-body {
+  min-height: 100vh;
+  background: #f1f4f8;
+}
+
+.ysw-admin-layout { display: flex; min-height: 100vh; }
+
+/* 左侧导航栏 */
+.ysw-admin-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 232px;
+  flex-shrink: 0;
+  height: 100vh;
+  padding: 20px 14px;
+  background: #fff;
+  border-right: 1px solid var(--ysw-line);
+}
+
+.ysw-admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 18px;
+}
+
+.ysw-admin-brand__logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.ysw-admin-brand__text { display: flex; flex-direction: column; line-height: 1.35; }
+.ysw-admin-brand__text strong { font-size: 16px; letter-spacing: 0.5px; }
+.ysw-admin-brand__text em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--ysw-text-light);
+  letter-spacing: 1px;
+}
+
+.ysw-admin-body .ysw-admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+}
+
+.ysw-admin-body .ysw-admin-nav__item {
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--ysw-text-sub);
+  border-radius: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.ysw-admin-body .ysw-admin-nav__item:hover {
+  color: var(--ysw-text);
+  background: var(--ysw-bg);
+}
+
+.ysw-admin-body .ysw-admin-nav__item--active {
+  color: var(--ysw-primary);
+  font-weight: 700;
+  background: rgba(0, 169, 224, 0.1);
+}
+
+.ysw-admin-side__foot {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--ysw-line);
+}
+
+.ysw-admin-side__user {
+  display: block;
+  padding: 0 8px 10px;
+  font-size: 12px;
+  color: var(--ysw-text-light);
+}
+
+.ysw-admin-logout {
+  width: 100%;
+  height: 38px;
+  font-size: 13.5px;
+  color: var(--ysw-red);
+  background: rgba(255, 78, 78, 0.08);
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.ysw-admin-logout:hover { background: rgba(255, 78, 78, 0.16); }
+
+/* 右侧主区域与顶栏 */
+.ysw-admin-main { flex: 1; min-width: 0; }
+
+.ysw-admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 28px;
+  background: #fff;
+  border-bottom: 1px solid var(--ysw-line);
+}
+
+.ysw-admin-topbar__title { font-size: 18px; font-weight: 700; }
+.ysw-admin-topbar__sub { margin-top: 3px; font-size: 12px; color: var(--ysw-text-light); }
+
+.ysw-admin-topbar__link {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--ysw-primary);
+  border: 1px solid rgba(0, 169, 224, 0.35);
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.ysw-admin-topbar__link:hover { background: rgba(0, 169, 224, 0.08); }
+
+.ysw-admin-content {
+  max-width: 1400px;
+  padding: 22px 28px 44px;
+}
+
+/* 概览区 */
+.ysw-admin-body .ysw-admin-hero { padding: 0 0 14px; }
+.ysw-admin-body .ysw-admin-hero__title { font-size: 15px; font-weight: 600; color: var(--ysw-text-sub); }
+.ysw-admin-body .ysw-admin-hero__desc {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ysw-text-light);
+  opacity: 1;
+}
+
+.ysw-admin-body .ysw-stat-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 18px;
+}
+
+.ysw-admin-body .ysw-stat-card {
+  padding: 18px 18px 16px;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(20, 30, 45, 0.06);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.ysw-admin-body .ysw-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(20, 30, 45, 0.1);
+}
+
+.ysw-admin-body .ysw-stat-card__val { font-size: 28px; }
+
+.ysw-admin-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.ysw-admin-body .ysw-panel {
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(20, 30, 45, 0.06);
+}
+
+.ysw-admin-body .ysw-panel__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  font-size: 14.5px;
+}
+
+.ysw-admin-body .ysw-chart { padding: 0; }
+.ysw-admin-body #ysw_chart_line { height: 200px; }
+.ysw-admin-body .ysw-chart__label { width: 60px; }
+
+.ysw-admin-more {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ysw-primary);
+  cursor: pointer;
+}
+
+/* 实体管理区：工具栏 + 表格 */
+.ysw-admin-body .ysw-admin-toolbar {
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.ysw-admin-body .ysw-admin-search {
+  flex: 0 1 340px;
+  border-radius: 8px;
+}
+
+.ysw-admin-body .ysw-admin-toolbar .ysw-admin-add {
+  width: auto;
+  padding: 0 18px;
+  gap: 6px;
+  color: #fff;
+  background: var(--ysw-primary);
+  border: 1px solid var(--ysw-primary);
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.ysw-admin-body .ysw-admin-toolbar .ysw-admin-add:hover { background: var(--ysw-primary-deep); }
+
+.ysw-admin-body .ysw-admin-table {
+  margin: 0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(20, 30, 45, 0.06);
+}
+
+.ysw-admin-body .ysw-admin-table__head {
+  padding: 12px 20px;
+  font-size: 12.5px;
+  background: #f8fafc;
+}
+
+.ysw-admin-body .ysw-admin-row {
+  padding: 14px 20px;
+  font-size: 13.5px;
+  transition: background 0.15s;
+}
+
+.ysw-admin-body .ysw-admin-row:hover { background: #f8fbff; }
+.ysw-admin-body .ysw-col-name { flex: 1.5; }
+.ysw-admin-body .ysw-col-mid { font-size: 13px; }
+.ysw-admin-body .ysw-op-btn { padding: 5px 12px; font-size: 12px; }
+
+.ysw-admin-body .ysw-pager {
+  justify-content: flex-end;
+  margin: 18px 0 0;
+}
+
+/* 弹窗：桌面居中卡片 + 双列表单 */
+.ysw-admin-body .ysw-modal {
+  width: calc(100% - 48px);
+  max-width: 620px;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(10, 20, 35, 0.25);
+}
+
+.ysw-admin-body .ysw-modal__head {
+  padding: 20px 22px 0;
+  font-size: 17px;
+  text-align: left;
+}
+
+.ysw-admin-body .ysw-modal__body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+  padding: 18px 22px 4px;
+}
+
+.ysw-admin-body .ysw-modal__body .ysw-modal__field:last-child:nth-child(odd) { grid-column: span 2; }
+.ysw-admin-body .ysw-modal__input { background: #fff; border: 1px solid var(--ysw-line); }
+.ysw-admin-body .ysw-modal__input:focus { border-color: var(--ysw-primary); }
+
+.ysw-admin-body .ysw-modal__foot {
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--ysw-line);
+}
+
+.ysw-admin-body .ysw-modal__btn {
+  flex: 0 0 auto;
+  min-width: 96px;
+  height: 38px;
+  font-size: 13.5px;
+  border-radius: 8px;
+}
+
+.ysw-admin-body .ysw-modal__btn:hover { background: var(--ysw-bg); }
+.ysw-admin-body .ysw-modal__btn--primary { color: #fff; background: var(--ysw-primary); }
+.ysw-admin-body .ysw-modal__btn--primary:hover { background: var(--ysw-primary-deep); }
+
+/* 后台窄屏适配：侧栏转为顶部横向导航 */
+@media (max-width: 960px) {
+  .ysw-admin-layout { flex-direction: column; }
+
+  .ysw-admin-side {
+    position: static;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ysw-line);
+  }
+
+  .ysw-admin-brand { padding: 0; }
+  .ysw-admin-brand__text em { display: none; }
+
+  .ysw-admin-body .ysw-admin-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 2px;
+  }
+
+  .ysw-admin-side__foot { margin: 0 0 0 auto; padding: 0; border: 0; }
+  .ysw-admin-side__user { display: none; }
+  .ysw-admin-logout { width: auto; padding: 0 14px; }
+
+  .ysw-admin-topbar { padding: 12px 16px; }
+  .ysw-admin-topbar__sub { display: none; }
+  .ysw-admin-content { padding: 16px 16px 36px; }
+
+  .ysw-admin-body .ysw-stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ysw-admin-grid2 { grid-template-columns: 1fr; }
+
+  .ysw-admin-body .ysw-modal__body { grid-template-columns: 1fr; }
+  .ysw-admin-body .ysw-modal__body .ysw-modal__field:last-child:nth-child(odd) { grid-column: auto; }
+}
